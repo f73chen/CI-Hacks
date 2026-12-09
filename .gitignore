@@ -1,4 +1,20 @@
-# Python
+# Data files. No HDN data goes in this repo (see AGENTS.md).
+*.csv
+*.tsv
+*.parquet
+*.feather
+*.xlsx
+*.xls
+*.db
+*.sqlite
+*.h5
+*.npy
+*.npz
+
+# The organizers' synthetic demo notes are allowed. Put them in data/demo-notes/.
+!data/demo-notes/**
+
+# Python. The rules from here down also apply inside data/demo-notes/.
 .venv/
 venv/
 __pycache__/
@@ -13,28 +29,11 @@ __pycache__/
 .chroma_db/
 .cache/
 
-# Data files. Nothing from HDN goes in this repo except the exported model
-# and its feature schema (see models/README.md).
-*.csv
-*.tsv
-*.parquet
-*.feather
-*.xlsx
-*.xls
-*.db
-*.sqlite
-*.h5
-*.npy
-*.npz
-
 # Pickled models can carry training rows, and the handbook prefers JSON.
 # Change this on purpose if the team picks joblib.
 *.pkl
 *.pickle
 *.joblib
-
-# The organizers' synthetic demo notes are allowed. Put them here.
-!data/demo-notes/**
 
 # Personal Claude Code files
 .claude/settings.local.json
