@@ -6,5 +6,5 @@ Code in this folder gets copied into HDN. No data comes back from HDN. Only the 
 - Don't call any LLM API from code meant for HDN.
 - Keep it in Python. The organizers expect the validation scripts to be Python.
 - In HDN, the data is in a read-only folder that the handbook calls /gcs/ and the HDN guide calls /GCS/. Check the exact case in HDN before hardcoding the path, and save your work outside it (the organizers said the root directory). Packages can be installed with pip from the JupyterLab terminal. Each research environment gets one dataset, chosen when it's created.
-- HDN's Python and library versions aren't documented. Print them in the first HDN cell and write code that runs on them.
+- Grace's HDN research environment had these versions on Dec 9: Python 3.10.13 (conda-forge), numpy 1.25.2, pandas 2.2.0, scikit-learn 1.4.0, scipy 1.11.4, and statsmodels 0.14.1. xgboost isn't installed. Write code that runs on them, for example Python 3.10 syntax and no scikit-learn 1.5 features such as TunedThresholdClassifierCV. Print the versions again in your first HDN cell, since another environment may differ.
 - Use HDN only during the scheduled hacking hours, and never push to this repo from HDN.

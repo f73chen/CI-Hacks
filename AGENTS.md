@@ -96,7 +96,8 @@ Limits the handbook doesn't mention (checked in cohere 7.3.2 and Cohere's v2 API
 
 Stage 1 export (handbook 4.2 and 5.2, and Mario from Cohere on the call):
 - The handbook prefers a compact JSON artifact (or XGBoost JSON or ONNX) over pickle or joblib, and Mario recommended copy-pasting a JSON payload out of HDN. JSON avoids Python and scikit-learn version mismatches and is easy to check for patient data. The format is still a team decision.
-- joblib is allowed, since the handbook's sample loader uses it, but the handbook's FAQ lists it as a cause of load failures and odd probabilities. It also needs file download from HDN and matching Python, scikit-learn, and xgboost versions, and HDN doesn't document its versions.
+- joblib is allowed, since the handbook's sample loader uses it, but the handbook's FAQ lists it as a cause of load failures and odd probabilities. It also needs file download from HDN, and the laptops would have to match HDN's numpy 1.25.2 and scikit-learn 1.4.0 (the repo's environment has numpy 2.x).
+- HDN's research environment on Dec 9: Python 3.10.13 (conda-forge), numpy 1.25.2, pandas 2.2.0, scikit-learn 1.4.0, scipy 1.11.4, and statsmodels 0.14.1, with no xgboost. Stage 1 code must run on these, so use Python 3.10 syntax and no scikit-learn 1.5 features such as TunedThresholdClassifierCV.
 - Models that store training rows (k-nearest neighbours, SVM support vectors, a vocabulary learned from the notes) would carry patient data out. Don't export those.
 - Train on raw SI units, or export the exact scaler and unit conventions, so values from notes pass in directly.
 - Avoid `class_weight="balanced"` if probabilities are shown, because it inflates them. Train unweighted (or calibrate) and tune the threshold instead.
