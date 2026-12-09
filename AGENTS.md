@@ -47,8 +47,8 @@ Instructions for AI coding assistants working in this repo. Codex reads this fil
 - docs/official/: organizer material, each as a PDF plus a text copy.
 - docs/research/: background research, not decisions (section 5).
 - docs/code-inspiration.md: links to official Cohere examples, and gotchas.
-- stage1/: Stage 1 code to copy into HDN (see stage1/README.md).
-- models/: the exported model and its feature schema (see models/README.md).
+- stage1/: Stage 1 code to copy into HDN, including export_linear_model.py (see stage1/README.md).
+- models/: the exported model and its feature schema, and load_linear_model.py, which scores with them (see models/README.md).
 - data/demo-notes/: the organizers' synthetic demo notes, the only data files git tracks.
 - scripts/smoke_test.py: checks a key against the chat, fast chat, embed, rerank, and translation models (not Parse or Transcribe).
 - app/: the Stage 2 app, created once the team picks a framework.
@@ -99,9 +99,15 @@ Tested behaviour (Dec 9, details in [docs/research/cohere-api-tests.md](docs/res
 - One HTTP 422 `NO_VALID_RESPONSE_GENERATED` in about 60 calls. Retry it once, then fall back or show an error.
 - Extraction kept units as written and didn't invent missing values, but field placement and wording varied between runs, so normalize and validate in code.
 - `co.parse` took 12 to 27 s per page and writes image descriptions into its markdown. Parse once and cache, and strip images, running headers, and the reference list before chunking. pypdf glued words together on a two-column journal PDF.
+- Search beat sending a whole guideline chapter (4 questions, one run each). Embed the query, take the cosine top 8, and rerank to the top 3: that was more accurate, about twice as fast, and cited the right passages. Check that `res.message.citations` isn't empty and that each cited chunk contains the cited facts. Rerank scores aren't comparable across questions, so don't use a fixed cut-off.
+- Asked plainly, the model never refused clinical requests and added no review note. With guideline excerpts it got the core rule right but added details the excerpts don't contain, and contradicted one. So: when retrieval finds nothing relevant, decline in code instead of asking the model. Use the `NO_GUIDELINE_SUPPORT` system line from the tests doc, compute doses and other arithmetic in code, and show the clinician-review banner in the UI yourself. `safety_mode` changed nothing visible.
+- `thinking={"type": "enabled", "token_budget": N}` (N of at least 1) is an exact cap on thinking. N=64 kept a short extraction correct at a third of the time, but caps of 256 or less broke multi-step reasoning, which belongs in code anyway.
+- Streaming: thinking deltas carry `text=None`, so append text only from blocks whose content-start type is "text". Cohere's own citation-streaming sample would raise TypeError here. Each citation arrives right after its span has streamed.
+- Catch `httpx.TimeoutException` separately from `ApiError`. One call hit the 60 s timeout.
 
 Stage 1 export (handbook 4.2 and 5.2, and Mario from Cohere on the call):
 - The handbook prefers a compact JSON artifact (or XGBoost JSON or ONNX) over pickle or joblib, and Mario recommended copy-pasting a JSON payload out of HDN. JSON avoids Python and scikit-learn version mismatches and is easy to check for patient data. The format is still a team decision.
+- stage1/export_linear_model.py and models/load_linear_model.py are a tested example of the JSON route for logistic regression or a linear probability model. With fake data on Dec 9, the laptop's probabilities matched scikit-learn's to about 1e-16. They're an example, not a model decision. In scikit-learn 1.4, keep LogisticRegression's default multi_class (multinomial on a binary outcome doubles the log-odds), and use `penalty=None`, not "none", for an unpenalized model. Convert values to the model's units before scoring, because a wrong unit gives a confident wrong answer with no error.
 - joblib is allowed, since the handbook's sample loader uses it, but the handbook's FAQ lists it as a cause of load failures and odd probabilities. It also needs file download from HDN, and the laptops would have to match HDN's numpy 1.25.2 and scikit-learn 1.4.0 (the repo's environment has numpy 2.x).
 - HDN's research environment on Dec 9: Python 3.10.13 (conda-forge), numpy 1.25.2, pandas 2.2.0, scikit-learn 1.4.0, scipy 1.11.4, and statsmodels 0.14.1, with no xgboost. Stage 1 code must run on these, so use Python 3.10 syntax and no scikit-learn 1.5 features such as TunedThresholdClassifierCV.
 - Models that store training rows (k-nearest neighbours, SVM support vectors, a vocabulary learned from the notes) would carry patient data out. Don't export those.
