@@ -1,0 +1,30 @@
+# Docs
+
+official/ has the organizers' material, which counts as constraints. research/ has background research from before kickoff. It isn't a set of decisions, and the team hasn't discussed it yet. Team decisions are only in [DECISIONS.md](../DECISIONS.md).
+
+## official/
+
+| File | What it is |
+|---|---|
+| [cohere-technical-handbook.pdf](official/cohere-technical-handbook.pdf) | The organizers' Cohere handbook. It wins on event rules and the hackathon-only North models, and AGENTS.md section 4 notes where the SDK and Cohere's public docs add to it |
+| [cohere-technical-handbook.md](official/cohere-technical-handbook.md) | Text copy of the parts that matter for coding. The PDF wins if they differ |
+| [event-page.pdf](official/event-page.pdf) | The event page, printed on Dec 8 |
+| [event-page.md](official/event-page.md) | Text copy of the challenge statements, the schedule, and the confidentiality rule |
+
+## research/
+
+Background by Grace, Dec 9, before kickoff.
+
+| File | What it covers | Read first |
+|---|---|---|
+| [pre-kickoff-orientation.md](research/pre-kickoff-orientation.md) | The event, what's known so far, and what the team needs to decide | All of it, about 5 minutes |
+| [track-comparison.md](research/track-comparison.md) | Both tracks side by side, product directions, and where Cohere's tools could fit | Sections 1 to 3 |
+| [direction-evidence.md](research/direction-evidence.md) | Evidence on each way a product can vary, and a fact bank for the pitch | Sections 1 and 7, about 6 minutes |
+| [clinical-ui-ux-evidence.md](research/clinical-ui-ux-evidence.md) | What makes clinical decision tools usable and adopted | Sections 1 and 3, about 5 minutes |
+| [cohere-model-benchmarks.md](research/cohere-model-benchmarks.md) | Public benchmarks for the Cohere models in the handbook | Sections 1 and 2, about 4 minutes |
+| [diabetes-brief.md](research/diabetes-brief.md) | The diabetes task, data, clinical basics, and published evidence | Sections 1 and 2, about 5 minutes |
+| [heart-attack-brief.md](research/heart-attack-brief.md) | The heart-attack task, clinical basics, and published evidence | Sections 1 and 2, about 5 minutes |
+| [canada-india-context-brief.md](research/canada-india-context-brief.md) | Facts about both countries that bear on the event and the tracks | Sections 1 and 2, about 5 minutes |
+| [pitch-playbook.md](research/pitch-playbook.md) | Advice on the pitch and the demo | Sections 1 to 3, about 6 minutes |
+
+[code-inspiration.md](code-inspiration.md) links to official Cohere examples and lists gotchas, mainly for coding assistants.
