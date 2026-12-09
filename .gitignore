@@ -1,0 +1,50 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Notebooks stay out of the repo. Their outputs can hold data, and they merge badly.
+# Commit .py files instead.
+*.ipynb
+.ipynb_checkpoints/
+
+# Local caches (embeddings, vector stores)
+.chroma_db/
+.cache/
+
+# Data files. Nothing from HDN goes in this repo except the exported model
+# and its feature schema (see models/README.md).
+*.csv
+*.tsv
+*.parquet
+*.feather
+*.xlsx
+*.xls
+*.db
+*.sqlite
+*.h5
+*.npy
+*.npz
+
+# Pickled models can carry training rows, and the handbook prefers JSON.
+# Change this on purpose if the team picks joblib.
+*.pkl
+*.pickle
+*.joblib
+
+# The organizers' synthetic demo notes are allowed. Put them here.
+!data/demo-notes/**
+
+# Personal Claude Code files
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/
+
+# Keys. This block comes last so nothing above can re-include a key file.
+.env*
+!.env.example

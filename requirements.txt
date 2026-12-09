@@ -1,0 +1,4 @@
+# Python 3.10 or newer (cohere 7.x needs it).
+# Ask the team before adding a dependency (AGENTS.md, working style).
+cohere==7.3.2
+pydantic>=2,<3
