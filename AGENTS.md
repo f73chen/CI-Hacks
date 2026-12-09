@@ -94,6 +94,12 @@ Limits the handbook doesn't mention (checked in cohere 7.3.2 and Cohere's v2 API
 - `tool_choice="REQUIRED"` forces a tool call and `"NONE"` forces a direct answer. It's documented for Command R7B and newer, so test it on the hackathon models.
 - Older examples that use `cohere.Client` (v1) need translating to `ClientV2`. Cohere's structured outputs page shows a `"schema"` key, but v2 and the handbook use `"json_schema"`, and the SDK passes a wrong key through without an error.
 
+Tested behaviour (Dec 9, details in [docs/research/cohere-api-tests.md](docs/research/cohere-api-tests.md)):
+- Command A+ rejects `thinking={"type": "disabled"}` (HTTP 400). `north-internal-experimental` accepts it, but its answers got worse.
+- One HTTP 422 `NO_VALID_RESPONSE_GENERATED` in about 60 calls. Retry it once, then fall back or show an error.
+- Extraction kept units as written and didn't invent missing values, but field placement and wording varied between runs, so normalize and validate in code.
+- `co.parse` took 12 to 27 s per page and writes image descriptions into its markdown. Parse once and cache, and strip images, running headers, and the reference list before chunking. pypdf glued words together on a two-column journal PDF.
+
 Stage 1 export (handbook 4.2 and 5.2, and Mario from Cohere on the call):
 - The handbook prefers a compact JSON artifact (or XGBoost JSON or ONNX) over pickle or joblib, and Mario recommended copy-pasting a JSON payload out of HDN. JSON avoids Python and scikit-learn version mismatches and is easy to check for patient data. The format is still a team decision.
 - joblib is allowed, since the handbook's sample loader uses it, but the handbook's FAQ lists it as a cause of load failures and odd probabilities. It also needs file download from HDN, and the laptops would have to match HDN's numpy 1.25.2 and scikit-learn 1.4.0 (the repo's environment has numpy 2.x).

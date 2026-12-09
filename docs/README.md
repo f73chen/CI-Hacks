@@ -13,7 +13,7 @@ official/ has the organizers' material, which counts as constraints. research/ h
 
 ## research/
 
-Background by Grace, Dec 9, before kickoff.
+Background from Dec 9, before kickoff. None of it is a decision.
 
 | File | What it covers | Read first |
 |---|---|---|
@@ -26,5 +26,6 @@ Background by Grace, Dec 9, before kickoff.
 | [heart-attack-brief.md](research/heart-attack-brief.md) | The heart-attack task, clinical basics, and published evidence | Sections 1 and 2, about 5 minutes |
 | [canada-india-context-brief.md](research/canada-india-context-brief.md) | Facts about both countries that bear on the event and the tracks | Sections 1 and 2, about 5 minutes |
 | [pitch-playbook.md](research/pitch-playbook.md) | Advice on the pitch and the demo | Sections 1 to 3, about 6 minutes |
+| [cohere-api-tests.md](research/cohere-api-tests.md) | How Cohere's API behaved in tests on Dec 9: latency, extraction, parsing, search, and errors | The summary, about 2 minutes |
 
 [code-inspiration.md](code-inspiration.md) links to official Cohere examples and lists gotchas, mainly for coding assistants.
