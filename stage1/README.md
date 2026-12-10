@@ -25,3 +25,16 @@ Code in this folder gets copied into HDN. No data comes back from HDN. Only the 
 Modules: config, safe_output, fake_data, explore, windows, features, splits, leakage_checks, models, evaluate, export_linear_model, make_bundle, and the notebook cells in stage1_notebook.py.
 
 [hdn_questions.md](hdn_questions.md) lists the 35 questions to check after kickoff. [docs/research/stage1-prep-findings.md](../docs/research/stage1-prep-findings.md) collects the bugs, pitfalls, and surprises found while testing on fake data.
+
+## First hour in HDN for the diabetes challenge (suggested)
+
+A suggested order for the first hour in HDN. Nothing here is a team decision. Print only aggregates and suppress small counts. Steps 4 to 6 need new code since the prep code doesn't check medication codes, Baseline Values units, or when lows happen. That code can print through safe_output.py, whose `count_table()` and `quantile_table()` hide small groups.
+
+1. In the prep code's cell 2, set `TRACK` to "diabetes" and a provisional `MIN_CELL` until the organizers set one. Then run cells 1 and 2, which print the package versions and the open settings.
+2. Read the organizers' pre-processing script for its glucose variable, hour 0, and window edges. Also note its ID column and whether it writes test labels.
+3. Run the script and print only the cohort's counts per partition and the train label rate. If it writes test labels, leave them alone until the final model is ready.
+4. Check the train partition's medication codes for hours 0 to 8, how "68:20." is spelled, and whether drug names exist. Count rescue drugs such as dextrose or glucagon and find what share of the cohort "68:20." alone brings in.
+5. Check the Baseline Values columns and their units, such as whether A1c is a fraction or a percent. Where the table's window ends is pending organizers, so look for any sign of it.
+6. Find the share of positive train encounters whose first low falls in hours 0 to 8. Those lows fall inside the medication window too, so rescue drugs given for them could leak the label.
+7. Run `explore.run_selected(["Q35"])` from the prep code, copy its fake JSON out of HDN, and compare the checksum on a laptop. Then try downloading the JSON as a file (Q03 in [hdn_questions.md](hdn_questions.md)).
+8. Set the windows, the label settings, and the challenge's four recommended tables in cell 2. The prep code has no cohort setting, so it needs a way to keep only the script's cohort. Then load the data with cell 4 and run the baselines through the stop checks (cells 6 to 10), which don't look for rescue drugs.
