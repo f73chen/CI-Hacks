@@ -34,12 +34,18 @@ Stage 1's prep code lists its own open settings with `config.list_open_settings(
 
 Waiting on the organizers:
 
-- Each track's benchmark: the model, the metric, and whether teams see their test-set score before demos
+- The diabetes benchmark: the model, the metrics, and the values (the challenge gives none)
 - Whether per-feature training medians, means, and standard deviations may leave HDN, as they would in a linear model's JSON, including when one value or a few dominate a feature
 - Whether HDN sets a minimum group size for results that leave it, and whether it counts patients or rows
-- The diabetes prediction target and the recommended guideline chapters (with the challenge prompt)
-- Test-set scoring and prediction submission instructions (with the challenge prompt)
 - Whether file download works in HDN, or only copy-paste
+- How the evaluation PNG leaves HDN for the Google Drive folder, and when it's due
 - What the 1:00 PM Friday final submission includes
+- Whether criterion 3 is scored as the rubric's "Use of Cohere" or the challenge's "advanced features and functionalities"
+- Whether code "68:20." is meant to bring alfacalcidol-only patients into the cohort
+- What Mrs. Gupta's first-8-hour medication inputs should be, since her note lists home medications
+- Whether rescue drugs for a low (dextrose, glucagon) belong in the medication features
+- Whether Baseline Values ends at hour 0
+
+On Dec 10, the diabetes challenge statement answered the prediction target, the guideline chapters, and the test-set scoring and submission steps. See [docs/official/diabetes-challenge.md](docs/official/diabetes-challenge.md) and AGENTS.md section 1.
 
 [stage1/hdn_questions.md](stage1/hdn_questions.md) has more questions for the organizers and the kickoff documents, with why each matters.

@@ -32,14 +32,14 @@ The heart attack dataset's documentation defines its prediction task: identify e
 |---|---|---|
 | Data | Real, de-identified records from St. Michael's general medicine ward | Synthetic records of general medicine encounters |
 | Size | Over 22,000 encounters, 2011 to 2019, per the public docs (the split files they list total 20,366) | 15,000 encounters: 9,000 train, 3,000 validation, 3,000 test (labels held back) |
-| Prediction target | Not yet announced. Organizers say it isn't the published GIM task | Defined: MI present on arrival, using the first 6 hours |
+| Prediction target | Not yet announced. Organizers say it isn't the published GIM task. Dec 10: the diabetes challenge defines it as hypoglycemia in the first 72 hours ([diabetes-challenge.md](../official/diabetes-challenge.md)) | Defined: MI present on arrival, using the first 6 hours |
 | Known before Thursday | Table structure, from the public documentation | Table structure and the target, from the dataset overview |
 | Free text in the data | Not documented | Yes, a presenting-complaint note per encounter |
 | Medication data | Drug class codes (AHFS) and times. No doses, routes, or drug names, and no body weight anywhere | Not part of the dataset |
 | Notable data features | Glucose readings over time from several sources, 165 order flags (mostly imaging, plus consults, diet orders including nothing by mouth, and protocol orders), creatinine, and ready-made tables in normalized 8-hour windows | Labs with both collection and result times, units on lab and vital rows, five hospitals, at most one ECG per encounter, imaging orders (no results) |
 | Privacy | Same HDN rules for both. Organizers stressed extra care because this is real, de-identified patient data | Same HDN rules for both |
 | Demo inputs | Standardized synthetic notes from the organizers (both tracks) | Same |
-| Guidelines | Recommended chapters provided with the challenge prompt (both tracks) | Same |
+| Guidelines | Recommended chapters provided with the challenge prompt (both tracks). Dec 10: the diabetes challenge names four Diabetes Canada chapters ([diabetes-challenge.md](../official/diabetes-challenge.md)) | Same |
 
 ## 3. Things to weigh
 

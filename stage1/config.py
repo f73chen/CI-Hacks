@@ -590,10 +590,12 @@ _define("DIABETES_GROUP_IDS_SPAN_PARTITIONS", True, "[Docs]", _HDN,
         "The public GIM docs say one patient can appear in several partitions, so PATIENT_DK means the same patient in each.",
         check=_boolean)
 _define("DIABETES_LABEL_TABLE", None, "[Option]", _KICKOFF,
-        "The public docs define no diabetes label. The challenge prompt will.",
+        "The challenge defines the label through the organizers' pre-processing script "
+        "(docs/official/diabetes-challenge.md). Which table holds it is pending HDN check.",
         check=_text)
 _define("DIABETES_LABEL_COLUMN", None, "[Option]", _KICKOFF,
-        "The public docs define no diabetes label. The challenge prompt will.",
+        "The challenge defines the label through the organizers' pre-processing script "
+        "(docs/official/diabetes-challenge.md). Which column holds it is pending HDN check.",
         check=_text)
 _define("DIABETES_TIME_COLUMNS",
         {"numeric_variables": "time", "clinical_orders": "start_time", "medication_admin": "admin_time"},
@@ -739,7 +741,8 @@ _define("HEART_BROADER_LABEL_TERMS", None, "[Option]", _OPEN,
         "no value, EXAMPLE_BROADER_LABEL_TERMS stay denied. An empty tuple denies none.",
         check=_texts(allow_empty=True))
 _define("DIABETES_LABEL_TERMS", None, "[Option]", _KICKOFF,
-        "Terms naming the diabetes label, once the challenge prompt defines it.",
+        "Terms naming the diabetes label. The challenge defines it through the organizers' pre-processing script "
+        "(docs/official/diabetes-challenge.md). Which terms name it in the data is pending HDN check.",
         check=_texts(allow_empty=False))
 _define("ALLOWED_HISTORY_TERMS", None, "[Option]", _OPEN,
         "History phrases, such as 'prior MI', that may stay features. An empty tuple allows none.",

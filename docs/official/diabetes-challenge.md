@@ -1,12 +1,20 @@
 # Diabetes Challenge (text copy)
 
-Text copy of the organizers' diabetes challenge statement, a 7-page PDF titled "Diabetes Challenge" that the team received on Dec 10, 2026. Transcribed by Claude on Dec 10 from the PDF's text layer. The wording is verbatim, including the source's typos and spacing quirks. Where a line ended in a hyphen, the copy joins the two parts without a space. Links are the PDF's own link targets. Page numbers are in comments. The PDF isn't in this repo. Grace has it, and it wins if the two differ.
+Text copy of the organizers' diabetes challenge statement, a 7-page PDF titled "Diabetes Challenge" that the team received on Dec 10, 2026. Transcribed by Claude on Dec 10 from the PDF's text layer, plus page 1's boxed headline, which the PDF stores as an image. The wording is verbatim, including the source's typos and spacing quirks. Where a line ended in a hyphen, the copy joins the two parts without a space. Links are the PDF's own link targets. Page numbers are in comments. The PDF isn't in this repo. Grace has it, and it wins if the two differ.
 
 It's non-public event detail, so it stays within the team.
 
 ---
 
 <!-- page 1 -->
+
+The page opens with this boxed text. The PDF stores the box as an image with no text layer, so it was transcribed from the image.
+
+> **Challenge 1: Diabetes treatment in hospital**
+>
+> Diabetes management in hospital is complex – requiring careful titration of multiple medications to achieve safe blood sugar levels that support recovery and avoid complications like seizures and death that can result from severe low blood sugar.
+>
+> **Challenge:** Design an AI system that uses patient history, laboratory tests, and medications data and automates the prescription of medications to optimize blood sugar control in hospital.
 
 ## Detailed Instructions:
 

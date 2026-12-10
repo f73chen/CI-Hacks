@@ -1,6 +1,6 @@
 # Pre-kickoff orientation
 
-> Pre-kickoff orientation by Grace, Dec 9. A snapshot for the team meeting, not kept current, except that "How it's judged" was updated when the judging rubric came out on Dec 9. After kickoff, the official challenge statement goes in docs/official/ and the team's decisions go in DECISIONS.md.
+> Pre-kickoff orientation by Grace, Dec 9. A snapshot for the team meeting, not kept current, except that "How it's judged" was updated when the judging rubric came out on Dec 9. A Dec 10 note on the guideline chapters was added too. After kickoff, the official challenge statement goes in docs/official/ and the team's decisions go in DECISIONS.md.
 
 ## What the team is building
 
@@ -20,7 +20,7 @@ Heart attack: "Design an AI system that identifies early warning signals of hear
 | Medication data | Drug classes and times, with no doses or body weight | None |
 | Source of these facts | The public GIM documentation (the hackathon version may differ) | The organizers' dataset overview |
 
-Both tracks get standardized synthetic admission notes for testing and demos, and recommended guideline chapters with the challenge prompt.
+Both tracks get standardized synthetic admission notes for testing and demos, and recommended guideline chapters with the challenge prompt. Dec 10: the diabetes challenge names four Diabetes Canada chapters ([diabetes-challenge.md](../official/diabetes-challenge.md)).
 
 ## How it's judged
 
