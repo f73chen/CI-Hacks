@@ -34,7 +34,7 @@ Stage 1's prep code lists its own open settings with `config.list_open_settings(
 
 Waiting on the organizers:
 
-- The diabetes benchmark: the model, the metrics, and the values (the challenge gives none)
+- The diabetes benchmark: the model, the metrics, and the values (the challenge gives none). A mentor said on Dec 10 that Cohere's diabetes baseline AUC is 0.65. The model and metrics are still pending organizers
 - Whether per-feature training medians, means, and standard deviations may leave HDN, as they would in a linear model's JSON, including when one value or a few dominate a feature
 - Whether HDN sets a minimum group size for results that leave it, and whether it counts patients or rows
 - Whether file download works in HDN, or only copy-paste

@@ -1,6 +1,6 @@
 # Docs
 
-official/ has the organizers' material, which counts as constraints. research/ has background research from before kickoff. It isn't a set of decisions, and the team hasn't discussed it yet. Team decisions are only in [DECISIONS.md](../DECISIONS.md).
+official/ has the organizers' material, which counts as constraints. research/ has background research, most of it from before kickoff. It isn't a set of decisions, and the team hasn't discussed it yet. Team decisions are only in [DECISIONS.md](../DECISIONS.md).
 
 ## official/
 
@@ -17,7 +17,7 @@ official/ has the organizers' material, which counts as constraints. research/ h
 
 ## research/
 
-Background from Dec 9 and 10, before kickoff. None of it is a decision.
+Background from Dec 9 and 10. Most of it is from before kickoff. The mentor notes and the product options are from the event on Dec 10. None of it is a decision.
 
 | File | What it covers | Read first |
 |---|---|---|
@@ -34,5 +34,7 @@ Background from Dec 9 and 10, before kickoff. None of it is a decision.
 | [stage1-methods-evidence.md](research/stage1-methods-evidence.md) | How to build and check the Stage 1 model, and the evidence for each option | Section 1, about 3 minutes |
 | [agent-design-evidence.md](research/agent-design-evidence.md) | Evidence on making AI steps reliable, including agentic ones, for whatever the app turns out to be | Section 1, about 3 minutes |
 | [stage1-prep-findings.md](research/stage1-prep-findings.md) | Bugs, pitfalls, and surprises found while testing the Stage 1 prep code on fake data, each with what it would mean if the team's code did the same | The sections for the parts the team builds |
+| [diabetes-product-options.md](research/diabetes-product-options.md) | Three diabetes product options for the team's huddle, how they compare, and the parts all three need. Team-only | The options and how they compare, about 6 minutes |
+| [mentor-notes-dec10.md](research/mentor-notes-dec10.md) | Grace's notes from talking to mentors at the event on Dec 10, and which mentors could help with what. Team-only | What the mentors said, about 2 minutes |
 
 [code-inspiration.md](code-inspiration.md) links to official Cohere examples and lists gotchas, mainly for coding assistants.
