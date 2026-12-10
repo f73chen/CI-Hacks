@@ -7,11 +7,28 @@ script turns the model into about 1 KB of JSON numbers that can be copied out of
 text, the route the handbook and Mario from Cohere recommended. The JSON goes in models/,
 and the app loads it with models/load_linear_model.py.
 
-Status: a tested example, not a team decision. The Stage 1 model family is still open
-(DECISIONS.md). This covers the two models the organizers suggested: logistic regression
-and a linear probability model. Tested on Dec 9 with fake data, in an HDN mirror (Python
-3.10.17, numpy 1.25.2, scikit-learn 1.4.0) and the laptop app environment. The laptop's
-probabilities matched scikit-learn's to about 1e-16. It hasn't run in the real HDN yet.
+Status: prep code written before kickoff, as inspiration. It isn't a team decision: the
+Stage 1 model family and export format are still open (DECISIONS.md). It covers the two
+models the organizers suggested, logistic regression and a linear probability model.
+Tested on Dec 9 with fake data, in an HDN mirror (Python 3.10.17, numpy 1.25.2,
+scikit-learn 1.4.0) and the laptop app environment. The laptop's probabilities matched
+scikit-learn's to about 1e-16. It hasn't run in the real HDN yet.
+
+Assumptions, to check after kickoff before relying on it:
+  * The model is one of those two, fitted as the three-step Pipeline described below on
+    numeric features only. Categories have to be coded as numbers first.
+  * The outcome is binary. For logistic regression, the probability reported is that of
+    the second class in classes_, which is 1 for a 0/1 outcome. The linear probability
+    model must be fitted on a 0/1 outcome with 1 as the event, which the exporter can't
+    check.
+  * HDN still has scikit-learn 1.4.0 and numpy 1.25.2, as it did on Dec 9.
+  * Text can be copied out of HDN, and HDN's output rules allow per-feature training
+    medians, means, and standard deviations to leave. For the linear probability model,
+    the intercept also equals the training outcome rate. Each feature also needs enough
+    observed training values that its median and mean describe a group, not one patient
+    or a few. The exporter doesn't count them, so check the counts in HDN before copying
+    the JSON out.
+  * The app can supply each feature in the unit recorded in the JSON.
 
 How to use: copy this file into HDN. Fit a Pipeline of exactly these three steps (step
 names don't matter) on a pandas DataFrame whose columns are in the order you list:
@@ -21,7 +38,7 @@ names don't matter) on a pandas DataFrame whose columns are in the order you lis
 
 LinearRegression is the linear probability model: fit it on a 0/1 outcome. The loader
 clips its output to [0, 1]. In scikit-learn 1.4, unpenalized logistic regression is
-LogisticRegression(penalty=None); penalty="none" raises an error.
+LogisticRegression(penalty=None). penalty="none" raises an error.
 
     from export_linear_model import export_linear_model, to_json_text
     spec = export_linear_model(

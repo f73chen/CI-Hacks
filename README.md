@@ -60,7 +60,7 @@ CLAUDE.md              loads AGENTS.md and DECISIONS.md for Claude Code
 DECISIONS.md           what the team decided, and what's still open
 docs/
   README.md            index of the docs
-  official/            organizer material: the Cohere handbook and the event page
+  official/            organizer material: the Cohere handbook, the event page, and the judging rubric
   research/            background research from before kickoff (not decisions)
   code-inspiration.md  links to official Cohere examples
 stage1/                Stage 1 code to copy into HDN

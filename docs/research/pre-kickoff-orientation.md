@@ -1,6 +1,6 @@
 # Pre-kickoff orientation
 
-> Pre-kickoff orientation by Grace, Dec 9. A snapshot for the team meeting, not kept current. After kickoff, the official challenge statement goes in docs/official/ and the team's decisions go in DECISIONS.md.
+> Pre-kickoff orientation by Grace, Dec 9. A snapshot for the team meeting, not kept current, except that "How it's judged" was updated when the judging rubric came out on Dec 9. After kickoff, the official challenge statement goes in docs/official/ and the team's decisions go in DECISIONS.md.
 
 ## What the team is building
 
@@ -24,12 +24,14 @@ Both tracks get standardized synthetic admission notes for testing and demos, an
 
 ## How it's judged
 
-The handbook says the rubric comes at kickoff, and Kari said she'd post it on the event page once it's approved. It wasn't there on Dec 9. The handbook names four themes:
+The judging rubric came out on Dec 9 ([judging-rubric.md](../official/judging-rubric.md)). Judges score four criteria from 1 to 5 each, for a total out of 20:
 
-- clinical impact
-- prediction task quality
-- use of Cohere capabilities (tool use, grounded retrieval and citations, structured outputs, agentic workflows) beyond a basic chat wrapper
-- creativity, originality, and ambition
+- **Clinical impact:** better patient outcomes, fewer complications, saved clinician time, or better use of resources. A 3 is a "clear problem; moderately impactful solution", and a 5 is "clear value to a pressing problem".
+- **Prediction task:** the Stage 1 model, scored against the organizers' benchmark. A 3 "matches benchmark", and a 5 "substantially exceeds benchmark". "Major flaws (e.g., data leakage)" score a 1.
+- **Use of Cohere:** a 1 is a "basic chat interface with shaky outputs", a 3 is "multiple features, some tool use", and a 5 is a "cohesive multi-feature design" with "useful agentic processes".
+- **Creativity, originality, and ambition:** fresh framing, non-obvious combinations of features, and the scope taken on. A 3 has "some clever ideas" and "moderate challenges and iteration", and a 5 shows "clear persistence and growth".
+
+There's no separate presentation score. The prediction task is a quarter of the score whichever direction the team picks.
 
 On the orientation call, Prof Sen described judging in two parts. The modelling has to make sense, and the "AI dashboard, which is kind of the main thing" is where judges look for the story. That seems to mean the whole Stage 2 app. If it isn't useful to a physician or patient, "you haven't done the challenge."
 

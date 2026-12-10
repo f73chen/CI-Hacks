@@ -24,10 +24,13 @@ For the team:
 - Demo plan: live or cached, and the backup
 - Safety principles
 - Owners for Stage 1, Stage 2, the interface, and the pitch
+- Build order: for example, end to end first, or one stage in depth first
 
 Waiting on the organizers:
 
-- The judging rubric. The handbook says it comes at kickoff, and Kari said she'd post it on the event page once it's approved. It wasn't there on Dec 9.
+- Each track's benchmark: the model, the metric, and whether teams see their test-set score before demos
+- Whether per-feature training medians, means, and standard deviations may leave HDN, as they would in a linear model's JSON
+- Whether HDN sets a minimum group size for results that leave it
 - The diabetes prediction target and the recommended guideline chapters (with the challenge prompt)
 - Test-set scoring and prediction submission instructions (with the challenge prompt)
 - Whether file download works in HDN, or only copy-paste

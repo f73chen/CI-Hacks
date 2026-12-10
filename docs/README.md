@@ -10,6 +10,8 @@ official/ has the organizers' material, which counts as constraints. research/ h
 | [cohere-technical-handbook.md](official/cohere-technical-handbook.md) | Text copy of the parts that matter for coding. The PDF wins if they differ |
 | [event-page.pdf](official/event-page.pdf) | The event page, printed on Dec 8 |
 | [event-page.md](official/event-page.md) | Text copy of the challenge statements, the schedule, and the confidentiality rule |
+| [judging-rubric.pdf](official/judging-rubric.pdf) | The judging rubric, published on Dec 9. Its five pages are the same sheet, for demos 1 to 10 |
+| [judging-rubric.md](official/judging-rubric.md) | Text copy of page 1. The PDF wins if they differ |
 
 ## research/
 

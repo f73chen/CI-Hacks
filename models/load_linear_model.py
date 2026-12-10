@@ -6,9 +6,17 @@ predict() is what the app can offer the LLM as a tool. It returns the probabilit
 prediction, which inputs were filled in with training medians, and which inputs pushed
 the risk up or down most.
 
-Status: a tested example, not a team decision. The Stage 1 model family is still open
-(DECISIONS.md). Tested on Dec 9 with fake data against scikit-learn 1.4.0 in an HDN
-mirror: probabilities matched to about 1e-16 and every prediction agreed.
+Status: prep code written before kickoff, as inspiration. It isn't a team decision: the
+Stage 1 model family is still open (DECISIONS.md). Tested on Dec 9 with fake data against
+scikit-learn 1.4.0 in an HDN mirror: probabilities matched to about 1e-16 and every
+prediction agreed.
+
+Assumptions, to check after kickoff before relying on it:
+  * The JSON came from stage1/export_linear_model.py, so the model is logistic regression
+    or a linear probability model, with median imputation and standard scaling.
+  * The app can give every feature as a plain number in the model's units, or None.
+  * Filling a missing feature with its training median is acceptable for how the app
+    uses the result. predict() reports which fields it filled.
 
 Units: values must already be in the model's units (model.units). A value in the wrong
 unit, such as creatinine in mg/dL for a model trained in umol/L, gives a confident wrong
