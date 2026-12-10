@@ -32,7 +32,7 @@ Background on the task, the clinical basics, the published evidence, and what to
 
 - **Missing data:** the overview says an absent record doesn't necessarily mean a normal result or an absent symptom.
 - **From the handbook:**
-  - Stage 1 is judged on soundness and performance against the track benchmark, with data leakage and calibration named as pitfalls. The full rubric comes at kickoff.
+  - Stage 1 is judged on soundness and performance against the track benchmark, with data leakage and calibration named as pitfalls. The rubric came out on Dec 9 ([judging-rubric.md](../official/judging-rubric.md)). It scores the prediction task against the organizers' benchmark, with data leakage as its example of a major flaw.
   - Stage 2 demos use standardized synthetic admission notes, the same for every team.
   - Recommended Canadian guideline chapters come with the prompt. The handbook's example web search includes ccs.ca (Canadian Cardiovascular Society).
 

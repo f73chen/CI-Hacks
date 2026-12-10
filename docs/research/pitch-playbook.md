@@ -1,6 +1,6 @@
 # Pitch Playbook
 
-> Background research by Grace, Dec 9, before kickoff. Not yet discussed or agreed by the team. Options and examples are illustrative, and the challenge statement and rubric may change what applies.
+> Background research by Grace, Dec 9, before kickoff. Not yet discussed or agreed by the team. Options and examples are illustrative, and the challenge statement may change what applies.
 
 **Read sections 1 to 3 first (about 6 minutes). The rest is reference.**
 
@@ -17,7 +17,7 @@ Built from advice by hackathon organizers and judges, essays by Y Combinator par
 5. **Use few, simple slides.** Kevin Hale suggests about 5 to 7 slides for a demo day, with large type and simple, legible content. He dislikes screenshots because they're usually unreadable.
 6. **Numbers help** make a problem concrete.
 7. **Show only what works, and keep to time.**
-8. **Have backups:** a screen recording, slides saved as a PDF, and screenshots. If you fall back on a recording, narrate it live so it still feels live.
+8. **Have backups:** a screen recording if the demo is live, slides saved as a PDF, and screenshots. If you fall back on a recording, narrate it live so it still feels live.
 9. **Rehearse with people whose background is like the judges'.**
 
 ## 2. Where sources disagree: demo live or not?
@@ -35,33 +35,43 @@ Built from advice by hackathon organizers and judges, essays by Y Combinator par
 **Known (official materials):**
 - About 10 teams of four.
 - Friday schedule (approximate): final submissions and pitch prep at 1:00 PM, project demonstrations at 2:00 PM, judging at 3:15 PM.
-- The handbook says the exact judging rubric will be shared at kickoff. Its four themes are clinical impact, prediction task quality, use of Cohere capabilities, and creativity.
+- **The judging rubric** [Rubric] ([judging-rubric.md](../official/judging-rubric.md)): four criteria with equal weight, each scored 1 to 5.
+  - The criteria are clinical impact, the prediction task (against the organizers' benchmark), use of Cohere, and creativity, originality, and ambition.
+  - There's no separate presentation score. The sheet scores each demo on all four criteria. How the test-set result feeds the prediction-task score isn't announced yet.
+  - The sheets have slots for 10 demos.
 
 **From the orientation call:**
-- Prof Sen called the Stage 2 app "kind of the main thing" and said judges look for the story. His word for it was "AI dashboard", meaning the whole app, not a particular interface.
-- Amol said teams will be judged on the presentation "more than anything".
-- The handbook still lists prediction quality as a theme in its own right.
+- Prof Sen said judging is "kind of in two parts": the modelling, and the "AI dashboard, which is kind of the main thing", where judges look for the story. "AI dashboard" seems to mean the whole app, not a particular interface.
+- Amol said in passing, while agreeing that sleep matters, that teams will be "judged on your presentation at the end more than anything". The rubric came later.
 - Judges arrive at the Friday networking lunch.
 
 **Estimate:** if demos run back to back in one room, each team gets about 7 minutes, including changeover and questions. That suggests preparing a short version and a longer one.
 
 **Audience:** the official page says senior leaders from the AI sector, the health sector, the provincial government, and both national governments may be present at the ceremony.
 
-## 4. A common structure (one option)
+## 4. One possible structure, mapped to the rubric
 
-Many hackathon guides use some version of this sequence. Most give the demo the largest share of the time.
+- **Order** [Option]: many hackathon guides use some version of the opening, problem, solution, demo, and next-step beats, and most give the demo the largest share of the time. The safety beat was added here, and the how-it-works, model-quality, and what-we-tried beats were added to map to the rubric.
+- **Coverage:** the rubric scores each demo on four criteria [Rubric]. One approach is to give judges something clear to score for each [Option].
+- **The criterion column** shows which beat feeds which score.
 
-| Beat | Purpose |
-|---|---|
-| Opening line | What it is, in one sentence |
-| Problem | Who's affected and how much, with one number |
-| Solution | What you built, for whom, and at what moment |
-| Demo | One realistic case, end to end |
-| Evidence | How well it works, in terms the audience uses |
-| Safety and privacy | How it handles errors, oversight, and patient data |
-| What's next | One concrete next step |
+| Beat | Purpose | Rubric criterion |
+|---|---|---|
+| Opening line | What it is, in one sentence | None |
+| Problem | Who's affected and how much, with one number | Clinical impact |
+| Solution | What you built, for whom, at what moment, and its value (outcomes, complications, clinician time, or resources) | Clinical impact |
+| Demo | One realistic case, end to end | All four |
+| How it works | Which Cohere features do what, and any steps where the system makes its own choices | Use of Cohere |
+| Model quality | The score against the benchmark, how leakage was avoided, and calibration if the app shows probabilities | Prediction task |
+| What we tried and changed | One or two things that didn't work, and how the team fixed them | Creativity (iteration, "persistence and growth") |
+| Safety and privacy | How it handles errors, oversight, and patient data | None |
+| What's next | One concrete next step | None |
+
+A short build log kept during the hackathon makes the "what we tried and changed" beat easy to write [Option].
 
 For the problem beat, facts with their sources, sorted by track, are in the fact bank in [direction-evidence.md](direction-evidence.md).
+
+For the solution beat, published evidence is firmer for resource use (admissions, length of stay, time in the ED) than for minutes saved. A time claim holds up better as volume times time per task ([direction-evidence.md](direction-evidence.md) section 10).
 
 ## 5. Slides
 
@@ -71,9 +81,9 @@ For the problem beat, facts with their sources, sorted by track, are in the fact
 
 ## 6. Demo practicalities
 
-- **Script it.** Write out the exact path, pre-load inputs, avoid typing long text live, and enlarge the interface.
+- **Script it.** Write out the exact path and enlarge the interface. If the demo is live, also pre-load inputs and avoid typing long text.
 - **Consider splitting roles,** with one person speaking and one driving the demo (Salesforce's advice). Practise together.
-- **Plan for API problems.** The handbook notes that embed and rerank rate limits are shared across the event. Cohere's docs note that structured-output requests are slower for the first few calls with a new schema. Warming up, or caching results for the demo case, reduces the risk.
+- **Plan for API problems if the demo is live.** The handbook notes that embed and rerank rate limits are shared across the event. Cohere's docs note that structured-output requests are slower for the first few calls with a new schema, though Grace's Dec 9 tests saw no such delay. Warming up checks that the API accepts each schema, and caching results for the demo case avoids live calls.
 - **Check the display and resolution** before your slot.
 - **Prepare the backups from section 1.**
 
@@ -82,7 +92,7 @@ For the problem beat, facts with their sources, sorted by track, are in the fact
 The evidence here is thin: two small qualitative studies, one commentary, and one vendor opinion piece. Treat it as a guide to likely questions, not as settled findings.
 
 - **Validation, training data, and thresholds.** Mingels et al. 2026 interviewed 8 clinicians and 8 AI experts in Dutch tertiary care. Clinicians wanted information about these.
-- **Local validation and drivers.** Yang et al. 2019 studied heart-pump implant decisions. Clinicians wanted validation, ideally on their own hospital's data, and wanted to know which modifiable factors drove a prediction. Few factors are modifiable for a condition already present on arrival, so this may not carry over.
+- **Local validation and drivers.** Yang et al. 2019 studied heart-pump implant decisions. Clinicians wanted validation, ideally on their own hospital's data, and wanted to know which modifiable factors drove a prediction. If the target is a condition already present on arrival, as in the heart attack task, few factors are modifiable, so this may not carry over.
 - **Whole-system safety.** Habli, Sujan, and Lawton 2024 argue clinicians should ask about edge cases, model drift, and accountability, not just headline accuracy.
 - **Citations.** A 2025 opinion piece by a decision-support vendor argues that citations to evidence should be core to any answer.
 
@@ -94,9 +104,11 @@ Prepare one- or two-sentence answers.
 - What happens when the tool is wrong?
 - Where does it fit in a shift, and who sees it?
 - What's the threshold, and how often would it fire?
+- How much clinician time or resource use would it save, and how do you know?
 - How was it validated, and what are the limits of the data (synthetic or single-site)?
 
 **Data and ML**
+- How does it compare with the benchmark?
 - How did you prevent leakage?
 - Is it calibrated?
 - Why this model?
@@ -107,6 +119,10 @@ Prepare one- or two-sentence answers.
 - What does the LLM do that the model doesn't?
 - How do you limit hallucinations?
 - Which Cohere features did you use, and why those?
+
+**Creativity and process**
+- What's new here compared with existing tools?
+- What did you try that didn't work, and what did you change?
 
 **Impact and policy**
 - How do you handle privacy and consent?

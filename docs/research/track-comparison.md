@@ -1,8 +1,14 @@
 # Track Comparison
 
-> Background research by Grace, Dec 9, before kickoff. Not yet discussed or agreed by the team. Options and examples are illustrative, and the challenge statement and rubric may change what applies.
+> Background research by Grace, Dec 9, before kickoff. Not yet discussed or agreed by the team. Options and examples are illustrative, and the challenge statement may change what applies.
 
-Facts and options for the team call. It doesn't recommend a track. Section 4 lays out product directions with the evidence behind them, so the team can choose with that evidence in view. Nothing there is decided, and Thursday's challenge briefing may change what fits. Supporting evidence is in the diabetes, heart attack, Canada-India, and clinical UI/UX docs in this folder, and in [direction-evidence.md](direction-evidence.md).
+Facts and options for the team call. It doesn't recommend a track. Section 4 lays out product directions with the evidence behind them, so the team can choose with that evidence in view. Nothing there is decided, and Thursday's challenge briefing may change what fits. Supporting evidence is in the other research docs in this folder, including [direction-evidence.md](direction-evidence.md). The judging rubric is in [judging-rubric.md](../official/judging-rubric.md).
+
+**Labels:**
+- [Rubric] marks the organizers' scoring.
+- [Research] marks published evidence.
+- [Tested] marks Grace's Dec 9 coding tests, run by Claude Code.
+- [Option] marks open choices.
 
 ---
 
@@ -33,12 +39,17 @@ The heart attack dataset's documentation defines its prediction task: identify e
 | Notable data features | Glucose readings over time from several sources, 165 order flags (mostly imaging, plus consults, diet orders including nothing by mouth, and protocol orders), creatinine, and ready-made tables in normalized 8-hour windows | Labs with both collection and result times, units on lab and vital rows, five hospitals, at most one ECG per encounter, imaging orders (no results) |
 | Privacy | Same HDN rules for both. Organizers stressed extra care because this is real, de-identified patient data | Same HDN rules for both |
 | Demo inputs | Standardized synthetic notes from the organizers (both tracks) | Same |
-| Guidelines for retrieval | Recommended chapters provided with the challenge prompt (both tracks) | Same |
+| Guidelines | Recommended chapters provided with the challenge prompt (both tracks) | Same |
 
 ## 3. Things to weigh
 
 None of these is weighted. Different teams will reasonably land in different places.
 
+- **The judging rubric** [Rubric]: four criteria with equal weight, each scored 1 to 5.
+  - **Clinical impact** counts patient outcomes, complications, clinician time, and resource use.
+  - **The prediction task** is scored against the organizers' benchmark, and leakage scores a 1. It's a quarter of the score whichever direction the team picks.
+  - **Use of Cohere** gives a 5 for a "cohesive multi-feature design" with "useful agentic processes", and a 1 for a "basic chat interface with shaky outputs".
+  - **Creativity, originality, and ambition** rewards fresh framing, non-obvious combinations of features, the scope taken on, and visible iteration ("persistence and growth").
 - **Team skills and interests:** time-series wrangling, text features, app building, clinical familiarity, presenting.
 - **What's knowable now:** the heart attack target is defined today. The diabetes target arrives Thursday.
 - **Real versus synthetic data:** real data may carry more weight and is likely to be messier. Synthetic data may be tidier but may lack real-world quirks. The same HDN rules apply to both.
@@ -55,7 +66,7 @@ None of these is weighted. Different teams will reasonably land in different pla
 
 - **User:** physician, nurse (including triage, charge, and night nurses), pharmacist, diabetes or specialist team, patient or family, quality or ward manager, hospital leaders.
 - **Moment:** arrival, the first hours, the admission medicine review, morning rounds, handoff, overnight, discharge, after the fact (audit), before launch (setting thresholds).
-- **Automation level:** ask for missing facts, inform, recommend, draft an order or note, act after sign-off.
+- **Automation level:** ask for missing facts, inform, recommend, draft an order or note, act after sign-off, act automatically.
 - **Agency:**
   - a fixed pipeline
   - the model choosing some steps (what to retrieve, what to ask)
@@ -88,6 +99,8 @@ Each option was checked against the same standard for both tracks. Grades and so
   - Every tool with outcome evidence ran a fixed pipeline.
   - Older open models diagnosed less accurately when they had to gather information themselves (46 to 55%) than when given everything (59 to 68%).
   - Evidence on models checking each other is mixed.
+  - In benchmarks, calculations were most reliable when the model did one narrow job, such as extracting inputs or choosing a tool, and code did the arithmetic. Citations needed a separate check of each claim against its source. Patterns and sources are in [agent-design-evidence.md](agent-design-evidence.md).
+- **Time versus resources:** for clinical impact, the evidence is firmer for resource use, such as admissions, length of stay, and time in the ED, than for minutes saved. A single alert takes seconds, so time savings add up only with volume, and health IT has often added documentation time. Details are in [direction-evidence.md](direction-evidence.md) section 10.
 - **Alert burden:** clinicians override 46 to 96% of alerts. Deployed systems set their thresholds against staff workload.
 - **Chat isn't a shortcut.** In randomized trials, GPT-4 didn't improve physicians' diagnostic reasoning. People using LLMs identified relevant conditions in under 34.5% of cases, though the LLMs alone did far better.
 
@@ -109,7 +122,7 @@ Each combines options from the lists above. None is decided.
 | Admission glucose check and first plan, including a review of home medicines | Diabetes | A third of screened inpatients had high glucose (review). Proactive care within 24 hours helped (RCT). Medication-history errors are common at admission | Basal-bolus brought more severe lows (low-certainty review). Home medicines must come from the note |
 | Troponin stewardship: safe rule-out and fewer unneeded tests | Heart | 79% of raised troponins in 14 Texas hospitals came from visits with another main diagnosis. Early rule-out shortened emergency stays without more MI or cardiac death at one year | A missed MI. Depends on whether the label counts type 2 MI |
 | Feedback to a ward or hospital, with drafted action plans | Both; diabetes data fits best | Audit and feedback improves practice by a median 2.7 points (292 studies), more with individual data, peer comparison, and action plans | Hospital-level report cards changed processes more than outcomes. The data probably doesn't identify clinicians |
-| Handoff and escalation packet: the model's risk, pending items, and if-then plans | Both | A structured handoff programme cut medical errors 23% and preventable adverse events 30% (paediatric residency programmes) | LLM-written handoff notes were rated slightly less safe than physicians' (4.06 vs 4.50 out of 5), so every line needs a citation |
+| Handoff and escalation packet: the model's risk, pending items, and if-then plans | Both | A structured handoff programme cut medical errors 23% and preventable adverse events 30% (paediatric residency programmes) | LLM-written handoff notes were rated slightly less safe than physicians' (4.06 vs 4.50 out of 5). If an LLM writes the packet, a citation for every line is one safeguard |
 | Threshold and workload simulator: alerts per day, catches, and misses at each threshold | Both | Alert fatigue is well documented. Deployed systems chose thresholds against workload | Summary curves would need to leave HDN (ask the organizers). It can also be a panel inside any direction |
 
 **Depend on the data or less tested**
@@ -127,11 +140,32 @@ Each combines options from the lists above. None is decided.
 - overnight lists for diabetes, since the GIM data has no clock time
 - voice input, since Cohere Transcribe has no Indian languages
 
+### How the directions meet the rubric
+
+The last three columns describe how each direction could engage the rubric's criteria. They're options for the team to weigh, not predicted scores [Option]. Within a track, the prediction task is the same for every direction.
+
+| Direction | Clinical-impact channels | Cohere features it would use | A possible agentic step |
+|---|---|---|---|
+| Ward glucose worklist with drafted, cited advice | Fewer lows and highs, plus specialist and pharmacist time | Extraction, tool calls to the model, retrieval with citations, drafting | Gather missing facts (intake, steroids, weight) before drafting, then check the draft against retrieved rules |
+| First-hours flag with reasons, next test, and named responder | Earlier diagnosis and targeted testing | Extraction including negation, tool calls, retrieval with citations | Pick the next test that most changes the estimate, by running what-ifs through the model |
+| Admission glucose check and first plan | Fewer lows and highs, plus the admitting team's time | Extraction of home medicines, retrieval, drafting | Ask for missing facts, and check home medicines against hold rules |
+| Troponin stewardship | Fewer unneeded tests and shorter stays | Extraction, tool calls, retrieval with citations | Weigh other causes found in the note before suggesting a safe rule-out |
+| Feedback with drafted action plans | Ward-level care quality and the quality team's time | Drafting, retrieval of guideline targets | Choose which changes to explain, and draft an action plan from the guidelines |
+| Handoff and escalation packet | Handoff errors and clinicians' time | Summaries with citations, structured output, tool calls | Decide which pending items need if-then plans, and rerun the risk when values change |
+| Threshold and workload simulator | Alert load and staff time | Tool calls, plain-language explanations | Answer what-if questions by calling the model at different thresholds |
+| Atypical-presentation and equity check | Missed MIs and equity | Extraction including negation, structured output | Audit the flags by subgroup and explain the gaps |
+| Discharge safety check | Lows after discharge | Extraction, drafting, translation | Check discharge drugs against rules before drafting instructions |
+| Transfer support | Time to treatment in smaller hospitals | Retrieval of level-matched guidance, translation | Ask about the site's capability, then retrieve the matching pathway |
+| Patient-language explanation or decision aid | Shared decisions and equity | Translation, retrieval with citations, plain-language drafting | Adapt the explanation to the patient's questions |
+
 **Opening the pitch:** facts with their sources, sorted by track, are in the fact bank in [direction-evidence.md](direction-evidence.md).
 
 ## 5. Where Cohere's tools could fit
 
-The handbook's evaluation focus describes good use of Cohere as cohesive use of its models and features, beyond a basic chat wrapper. It names tool use, grounded retrieval with citations, structured outputs, and agentic workflows. The exact rubric comes at kickoff. Prefer a Cohere tool when it's as good as or better than the alternatives, and don't add one just to tick a box. Details of the public benchmarks are in [cohere-model-benchmarks.md](cohere-model-benchmarks.md).
+The handbook's evaluation focus describes good use of Cohere as cohesive use of its models and features, beyond a basic chat wrapper. It names tool use, grounded retrieval with citations, structured outputs, and agentic workflows. The rubric arrived later, on Dec 9 ([judging-rubric.md](../official/judging-rubric.md)). One approach is to use a Cohere tool where it's as good as or better than the alternatives, and not to add one just to tick a box. Details of the public benchmarks are in [cohere-model-benchmarks.md](cohere-model-benchmarks.md).
+
+- **The rubric** gives a 5 for a "cohesive multi-feature design" with "useful agentic processes", and a 1 for a "basic chat interface with shaky outputs" [Rubric].
+- **Grace's Dec 9 tests, run by Claude Code,** found extraction faithful but variable between runs. They also found the model gives clinical specifics without refusing. For an app that extracts values from notes, gives doses, or applies guideline rules, the tests doc points to checks in code: validated fields, quotes checked against the note, and rules and doses computed in code. Of these, only the quote check was run (none of 174 quotes failed). Converting units in code was also tested (14 of 14 right, the same as asking the model). The details are in [cohere-api-tests.md](cohere-api-tests.md) [Tested].
 
 | Need | Cohere option (handbook) | Public evidence | Alternatives to weigh |
 |---|---|---|---|
@@ -152,4 +186,5 @@ The handbook's evaluation focus describes good use of Cohere as cohesive use of 
 4. Which error direction matters more to the clinicians we'd design for: catching more cases, or safely ruling out?
 5. Who owns Stage 1, Stage 2, the interface, the pitch, and the shared feature list between the stages?
 6. Which tools: a shared repo, Claude Code, North Code, collaborative Jupyter in HDN?
-7. What would make us change direction after Thursday's 3:30 challenge briefing?
+7. What's each track's benchmark, which metric scores it, and will teams see their test-set score before demos? (Ask at kickoff.)
+8. What would make us change direction after Thursday's 3:30 challenge briefing?

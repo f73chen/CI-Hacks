@@ -20,14 +20,16 @@ Background from Dec 9, before kickoff. None of it is a decision.
 | File | What it covers | Read first |
 |---|---|---|
 | [pre-kickoff-orientation.md](research/pre-kickoff-orientation.md) | The event, what's known so far, and what the team needs to decide | All of it, about 5 minutes |
-| [track-comparison.md](research/track-comparison.md) | Both tracks side by side, product directions, and where Cohere's tools could fit | Sections 1 to 3 |
-| [direction-evidence.md](research/direction-evidence.md) | Evidence on each way a product can vary, and a fact bank for the pitch | Sections 1 and 7, about 6 minutes |
+| [track-comparison.md](research/track-comparison.md) | Both tracks side by side, product directions, where Cohere's tools could fit, and how each direction could meet the rubric | Sections 1 to 3 |
+| [direction-evidence.md](research/direction-evidence.md) | Evidence on each way a product can vary, on clinician time and resource use (section 10), and a fact bank for the pitch | Sections 1 and 7, about 6 minutes |
 | [clinical-ui-ux-evidence.md](research/clinical-ui-ux-evidence.md) | What makes clinical decision tools usable and adopted | Sections 1 and 3, about 5 minutes |
 | [cohere-model-benchmarks.md](research/cohere-model-benchmarks.md) | Public benchmarks for the Cohere models in the handbook | Sections 1 and 2, about 4 minutes |
 | [diabetes-brief.md](research/diabetes-brief.md) | The diabetes task, data, clinical basics, and published evidence | Sections 1 and 2, about 5 minutes |
 | [heart-attack-brief.md](research/heart-attack-brief.md) | The heart-attack task, clinical basics, and published evidence | Sections 1 and 2, about 5 minutes |
 | [canada-india-context-brief.md](research/canada-india-context-brief.md) | Facts about both countries that bear on the event and the tracks | Sections 1 and 2, about 5 minutes |
-| [pitch-playbook.md](research/pitch-playbook.md) | Advice on the pitch and the demo | Sections 1 to 3, about 6 minutes |
+| [pitch-playbook.md](research/pitch-playbook.md) | Advice on the pitch and the demo, mapped to the rubric | Sections 1 to 3, about 6 minutes |
 | [cohere-api-tests.md](research/cohere-api-tests.md) | How Cohere's API behaved in tests on Dec 9: latency, extraction, clinical requests, search versus whole documents, streaming, the model handoff, and errors | The summary, about 2 minutes |
+| [stage1-methods-evidence.md](research/stage1-methods-evidence.md) | How to build and check the Stage 1 model, and the evidence for each option | Section 1, about 3 minutes |
+| [agent-design-evidence.md](research/agent-design-evidence.md) | Evidence on making AI steps reliable, including agentic ones, for whatever the app turns out to be | Section 1, about 3 minutes |
 
 [code-inspiration.md](code-inspiration.md) links to official Cohere examples and lists gotchas, mainly for coding assistants.

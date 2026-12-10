@@ -1,10 +1,10 @@
 # Product Direction Evidence
 
-> Background research by Grace, Dec 9, before kickoff. Not yet discussed or agreed by the team. Options and examples are illustrative, and the challenge statement and rubric may change what applies.
+> Background research by Grace, Dec 9, before kickoff. Not yet discussed or agreed by the team. Options and examples are illustrative, and the challenge statement may change what applies.
 
 **Read sections 1 and 7 first (about 6 minutes). The rest is reference.**
 
-Evidence on each way a product can vary, checked against the same standard for both tracks. It also covers directions that combine the strongest evidence, and a bank of facts for the pitch. It informs the team's choice but doesn't make it. Thursday's challenge briefing may change what fits.
+Evidence on each way a product can vary, checked against the same standard for both tracks. It also covers directions that combine the strongest evidence, a bank of facts for the pitch, and evidence on clinician time and resource use. It informs the team's choice but doesn't make it. Thursday's challenge briefing may change what fits.
 
 ---
 
@@ -61,7 +61,7 @@ Evidence on each way a product can vary, checked against the same standard for b
 | **Recommend** | Bad advice followed | The HEART Pathway cut testing by 12 points and stays by 12 hours (RCT, 282 patients, 2015). The UCSF remote advice above |
 | **Draft an order or note** | Drafts anchor what clinicians accept | An MI order set: all five guideline therapies in 50% vs 36% of patients (observational). An insulin order set cut lows but raised highs |
 | **Act after sign-off** | Rubber-stamping | Physicians accepted 752 of 760 AI insulin recommendations (98.9%) in a noninferiority RCT. Wrong advice raised error risk (RR 1.26, systematic review of automation bias) |
-| **Fully automatic**, for contrast | Direct harm | Closed-loop insulin on general wards raised time in range from 41.5% to 65.8% (RCT, 2018). Out of scope for a prototype |
+| **Fully automatic** | Direct harm | Closed-loop insulin on general wards raised time in range from 41.5% to 65.8% (RCT, 2018) |
 | **Fixed pipeline** | Testable | Every tool with outcome evidence here ran a fixed pipeline, including CHARTwatch, the AI-ECG alerts, the HEART Pathway, the order sets, and the titration RCT. Retrieval raised GPT-4's medical-question accuracy from 73% to 80% (review) |
 | **Model chooses some steps** | Missing information | Older open models (Llama 2-based) diagnosed 59 to 68% of 2,400 abdominal-pain cases when given all the information, and 46 to 55% when they had to gather it themselves (2024) |
 | **Model plans several steps** | More failure points | A company's planning orchestrator scored 80% on hard diagnostic cases, against 20% for unaided physicians (preprint). Agents completed 54% of action tasks in a simulated health record (preprint) |
@@ -107,17 +107,17 @@ These have a large documented problem, evidence that acting helps, data that sup
 - **What:** a daily list of patients at risk of lows or highs, including those whose situation changed and whose plan didn't. Examples of such changes are nothing by mouth, steroids, or kidney function. Each patient gets a drafted, cited recommendation that a person signs.
 - **Problem (Strong):** insulin errors on two in five insulin-treated charts, and severe lows in 7% (England, 2019). 69% of responding Canadian hospitals lacked lab-result alerts that prompt therapy changes.
 - **Acting (Moderate):** proactive specialist care (RCT, minus 24% adverse glucose days), remote glucose advice (observational, minus 39% highs and minus 36% lows), and a pharmacist protocol (retrospective, minus 74% severe lows).
-- **Data (partly supported):** the Stage 1 model can rank risk from glucose, drug-class, and order data. With no doses or weight, the advice needs guideline rules plus facts from the note or the user.
-- **AI:** extracting missing facts, calling the model, retrieving guideline text with citations, and drafting the note.
+- **Data (partly supported):** if the diabetes target is about lows or highs, the Stage 1 model could rank that risk from glucose, drug-class, and order data. With no doses or weight, the advice needs guideline rules plus facts from the note or the user.
+- **What AI could add:** extracting missing facts, calling the model, retrieving guideline text with citations, and drafting the note.
 - **Risks:** rubber-stamping (98.9% acceptance in one trial), and order sets that cut lows but raised highs.
 
 **First-hours flag with its reasons, the next test, and a named responder** (heart)
 - **What:** within the first six hours, a flag for possible MI that gives its reasons, what's missing, and the next test that would most change the estimate. It goes to the physician and the triage or charge nurse, with a set response.
 - **Problem (Moderate):** 2.1% of AMI patients had been sent home from a Canadian ED in the previous week (older data). A third arrive without chest pain (older US data).
 - **Acting (Mixed to moderate):** AI-ECG alerts cut deaths (RCT; death-risk model). CHARTwatch's set response ran on the same ward (nonrandomized). The HEART Pathway cut testing and stays (RCT).
-- **Against:** detecting more injury alone didn't improve outcomes (High-STEACS). So the flag needs a next step, and the type 1 vs type 2 distinction.
+- **Against:** detecting more injury alone didn't improve outcomes (High-STEACS). The tools with outcome evidence paired a flag with a next step. Separating type 1 from type 2 MI is one option, if the data allows it.
 - **Data (supported):** the defined label and the six-hour window.
-- **AI:** symptom extraction from the note, including negation; guideline retrieval with citations; calling the model.
+- **What AI could add:** symptom extraction from the note (including negation), guideline retrieval with citations, and calling the model.
 - **Risks:** alert burden, over-testing, and rubber-stamping.
 
 ### Promising, with specific gaps
@@ -137,7 +137,7 @@ These have a large documented problem, evidence that acting helps, data that sup
 **Handoff and escalation packet** (both)
 - **What:** the model's risk, pending items, and if-then plans, in the I-PASS handoff format.
 - **Why:** the I-PASS programme cut medical errors 23% and preventable adverse events 30% in nine paediatric residency programmes.
-- **Gaps:** LLM-written emergency handoff notes were rated slightly less safe than physicians' (4.06 vs 4.50 out of 5), so every line needs a citation.
+- **Gaps:** LLM-written emergency handoff notes were rated slightly less safe than physicians' (4.06 vs 4.50 out of 5). If an LLM writes the packet, a citation for every line is one safeguard.
 
 **Threshold and workload simulator** (both)
 - **What:** alerts per day, catches, and misses at each threshold.
@@ -197,6 +197,13 @@ Each fact gives its source, setting, and year, so it can be defended if asked.
 - 1 in 17 Canadian hospital stays involved harm (CIHI, 2025 to 2026).
 - Clinicians override 46 to 96% of decision-support alerts (systematic review, 2020).
 
+**Time and resources** (details in section 10)
+- In EDs, accelerated chest-pain pathways were followed by 16% fewer admissions, with no significant change in 30-day cardiac events (meta-analysis of 37 studies, 32 of them observational and 4 Canadian, 2024).
+- Ward inpatients with diabetes who had a low stayed about four days longer (an association in a meta-analysis of 9 studies, Diabetic Medicine 2019).
+- In six Ontario hospitals, 26.2% of patients without diabetes who were given diabetes drugs for high glucose had a low (GEMINI data from 2010 to 2020, J Gen Intern Med 2023).
+- Admitted Ontario ED patients spent an average of 20.3 hours in the ED in January 2026, and only 26% met the 8-hour target (Ontario Health).
+- Across studies, at most about a third of hospital monitor alarms needed action (systematic review of 32 studies, 2016).
+
 ## 9. Cost and disparities
 
 - **Canada:**
@@ -204,6 +211,30 @@ Each fact gives its source, setting, and year, so it can be defended if asked.
   - New diabetes cases were projected to cost $15.36 billion over 10 years (2017 modelling).
 - **India:** out-of-pocket payments were 39.4% of health spending in 2021 to 2022 (government figures).
 - **Disparities:** the sex gaps in rehab referral (Ontario) and STEMI treatment (Delhi) above, and CIHI's language finding. A search for diabetes-specific disparity evidence wasn't completed.
+
+## 10. Clinician time and resource use
+
+The judging rubric counts saved clinician time and better use of resources as clinical impact. The evidence is firmer for resources than for time:
+- **Resource use** (admissions, length of stay, time in the ED) is measured in meta-analyses and official reports.
+- **Time per task is small.** Most alerts were closed in under 3 seconds (Duke, 1.2 million alerts). A finger-prick glucose test took a nurse 129 seconds in a simulation. Savings add up only with volume.
+- **Health IT often added time.** In a systematic review, 11 of the 21 studies that measured it found more nurse documentation time, and 7 found less (JAMIA 2020).
+- **Canadian workload figures come from surveys,** some run by advocacy groups. Ontario's ED figures come from official data.
+
+| | Heart | Diabetes |
+|---|---|---|
+| **Resource use** | **Strong:** in EDs, accelerated chest-pain pathways were followed by fewer admissions (RR 0.84, 0.79 to 0.89) with no significant change in 30-day cardiac events (RR 0.95, 0.86 to 1.04) (meta-analysis of 37 studies, mostly observational, 4 Canadian, 2024). **Moderate, older:** among privately insured US adults aged 18 to 64 seen in the ED for chest pain without signs of ischemia, testing within 30 days was linked to 36.5 more angiograms per 1,000 people tested over a year, with no significant change in heart attack admissions (2011 to 2012 data). **Chest-pain visits:** pain in the throat and chest was the second most common main problem in Canadian EDs in 2025 to 2026, with 381,489 visits, and 2.6% were admitted. The count covers provinces that report main problems, mainly Ontario, Saskatchewan, Alberta, and the Yukon (CIHI NACRS data tables) | **Strong, association:** ward inpatients with a low stayed 4.1 days longer (95% CI 2.4 to 5.8) and were about twice as likely to die in hospital (meta-analysis, Diabetic Medicine 2019). **Moderate:** in six Ontario hospitals (2010 to 2020, GEMINI data), 26.2% of patients without diabetes who got diabetes drugs for high glucose had a low, and 7.5% a severe low (J Gen Intern Med 2023) |
+| **Clinician time and staffing** | **None found:** no estimate of clinician time per chest-pain workup | **Strong, England:** about 90% of hospitals miss recommended diabetes specialist nurse staffing (a GIRFT survey cited by HSSIB, 2026). **Limited:** a finger-prick took a nurse 129 seconds in a simulation |
+| **Errors and liability** | **Moderate, older:** in US emergency malpractice claims (2001 to 2015), heart attack was 4.0% of claims. Of the five most common conditions, it had the highest payout rate (39%) | The insulin-error figures in section 2 |
+
+**Both tracks: strain on the system**
+- **Ontario ED time:** admitted patients spent an average of 20.3 hours in the ED in January 2026, and only 26% met the 8-hour target (Ontario Health).
+- **Ontario ED closures:** 203 temporary closures between July 2022 and June 2023, mostly from nursing shortages (Auditor General of Ontario, 2023).
+- **Alarms:** across studies, fewer than 1% to 36% of monitor alarms were actionable (systematic review of 32 studies, 2016).
+- **Canadian paperwork:** physicians report 9 hours a week of administrative work, and 47% of it is unnecessary. The unnecessary part equals the work of 9,093 full-time physicians (CMA and CFIB survey, 2026). CFIB is a business lobby group.
+- **Canadian nurses:** 57% regularly have more patients than they feel they can safely care for (CFNU survey of 4,703 nurses, 2026). CFNU is a union.
+- **India:** about 2.2 nurses per 1,000 people, and about 38.5 lakh (3.85 million) registered nursing personnel (Lok Sabha answer, 2025). The answer doesn't say how many of them practise. In a survey of heart attack survivors from 63 Kerala hospitals, 54% of those with complete data faced catastrophic health spending (2014 to 2016).
+
+**Not found:** time spent adjusting insulin, the cost of an insulin error, the cost or length of stay of a missed MI, Canadian nurses' documentation time, and Indian data on ward workload, crowding, or inpatient diabetes costs.
 
 ## Sources
 
@@ -279,3 +310,22 @@ Each fact gives its source, setting, and year, so it can be defended if asked.
 - Bilandzic and Rosella, cost of diabetes in Canada over 10 years, 2017: https://pmc.ncbi.nlm.nih.gov/articles/PMC5607525
 - India health spending (PIB): https://pib.gov.in/PressReleasePage.aspx?PRID=2058791
 - The briefs in this folder, for the figures reused from them
+
+**Time and resources**
+- Hill, accelerated chest-pain pathways, meta-analysis, PLOS ONE 2024: https://pmc.ncbi.nlm.nih.gov/articles/PMC11495623/
+- Sandhu, testing after chest pain, 2017: https://pmc.ncbi.nlm.nih.gov/articles/PMC5710427/
+- CIHI, NACRS emergency department visits data tables, 2025 to 2026: https://www.cihi.ca/sites/default/files/document/emergency-department-visits-apr-2025-mar-2026-data-tables-en.xlsx
+- Lake, hypoglycemia and length of stay, meta-analysis 2019: https://pmc.ncbi.nlm.nih.gov/articles/PMC7004204/
+- EMERGE, Ontario hyperglycemia without diabetes, J Gen Intern Med 2023 (abstract, plus the full preprint): https://pesquisa.bvsalud.org/portal/resource/en/mdl-36746830 and https://www.medrxiv.org/content/10.1101/2022.08.23.22279142.full.pdf
+- HSSIB, insulin safety investigation, 2026 (staffing figure from section 3.2.12): https://www.hssib.org.uk/patient-safety-investigations/insulin-supporting-safe-administration-in-inpatient-settings/investigation-report/
+- Davasgaium, finger-prick time simulation, 2025: https://www.frontiersin.org/journals/clinical-diabetes-and-healthcare/articles/10.3389/fcdhc.2025.1517161/pdf
+- Wong, emergency malpractice claims, 2021: https://pmc.ncbi.nlm.nih.gov/articles/PMC7972370
+- Ontario Health, time spent in emergency departments: https://ontariohealth.ca/system/reporting/performance/time-spent-in-emergency-departments
+- Auditor General of Ontario, emergency departments, 2023 (first part read): https://www.auditor.on.ca/en/content/annualreports/arreports/en23/AR_emergencydepts_en23.pdf
+- Paine, monitor alarms, systematic review 2016: https://cdn.mdedge.com/files/s3fs-public/pdfs/journals/jhm2520.pdf
+- Elias, time per alert, Applied Clinical Informatics 2019: https://pmc.ncbi.nlm.nih.gov/articles/PMC6881214
+- Moore, health IT and documentation time, systematic review 2020: https://pmc.ncbi.nlm.nih.gov/articles/PMC7309250
+- CMA and CFIB, administrative burden, 2026 (summary): https://digitallibrary.cma.ca/link/digitallibrary1478
+- CFNU, National Nurses Survey, 2026: https://nursesunions.ca/wp-content/uploads/2026/04/CFNU-National-Nurses-Survey-2026_Final.pdf
+- Lok Sabha answer on nursing personnel, 2025: https://eparlib.sansad.in/bitstream/123456789/3015026/1/AU4811_PZ1pou.pdf
+- Mohanan, catastrophic spending after heart attack in Kerala, 2019: https://pmc.ncbi.nlm.nih.gov/articles/PMC6537817/

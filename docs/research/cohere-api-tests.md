@@ -7,11 +7,11 @@
 - Both chat models think before they answer. Command A+ can't turn thinking off, and the fast model's answers got sloppier when it did.
 - Structured extraction got units and times right and never invented a missing value, but where values landed and how they were worded changed between runs.
 - On messy notes, extraction was careful. Every quote it gave was really in the note, and no denied symptom was listed as present. Its most common mistake was keeping a value the note had corrected later. Two new schema fields and a prompt rule written for that case fixed it in a small test. It was slow, though: 12 to 31 s per note, and about 3 minutes for the one default-temperature call in 20 that looped.
-- Setting temperature to 0 made the model get stuck in a loop for about 3 minutes in half the runs (4 of 8). It also happened in 1 of 20 calls at the default temperature, so leave temperature at the default but plan for an occasional 3-minute call.
-- co.parse turns PDF pages into clean text, but it took 12 to 27 seconds a page and writes descriptions of images into the text. Parse each guideline page once and cache it.
+- Setting temperature to 0 made the model get stuck in a loop for about 3 minutes in half the runs (4 of 8). It also happened in 1 of 20 calls at the default temperature. So the default temperature avoided most loops, but an occasional 3-minute call still happened.
+- co.parse turns PDF pages into clean text, but it took 12 to 27 seconds a page and writes descriptions of images into the text. Parsing each page once and caching it avoids paying that again.
 - Searching a guideline chapter beat sending all of it. On 4 test questions, with one run each, the top 3 passages after rerank held every answer. Compared with sending the whole chapter, they were at least as accurate (every answer complete, against 3 of 4), about twice as fast, with about a seventh of the input and correct citations. Search isn't perfect: in the practice run, the passage that answered one question most directly was dropped.
 - Reference lists and logo descriptions crowded the search results until they were removed.
-- Asked plainly, the model wrote clinical orders without refusing or adding a review note. With guideline excerpts it got the main dose rule right every time, but added details the excerpts don't contain and contradicted one of them. Doses and guideline rules belong in code.
+- Asked plainly, the model wrote clinical orders without refusing or adding a review note. With guideline excerpts it got the main dose rule right every time, but added details the excerpts don't contain and contradicted one of them. If the app gives doses or applies guideline rules, that points to doing them in code.
 - On one simple extraction (2 runs), a small thinking budget was about 3 times faster with every field right. On one multi-step question, small budgets were always wrong, though the uncapped model was right only 1 of 2 times.
 - Streaming shows a first signal in about 0.1 s. Cohere's tool-use citation streaming sample would raise a TypeError on these models, because the thinking pieces carry no text.
 - Exporting a model as a small JSON file worked exactly in a dry run with fake data, using a laptop copy of HDN's package versions. It hasn't run in HDN itself yet. A value in the wrong unit silently changed the answer.
@@ -80,13 +80,15 @@ The smoke test plus three full runs of the practice notebook, about 60 API calls
 
 - One HTTP 422 `NO_VALID_RESPONSE_GENERATED` in about 60 calls, in the first run. It didn't repeat. No HTTP 429.
 
-### What this means for the code
+### What this could mean for the code
 
-- Keep only text blocks for answers, from both chat models, and don't plan on turning thinking off for Command A+.
-- Retry a 422 `NO_VALID_RESPONSE_GENERATED` once, then fall back or show an error.
-- Normalize and validate extracted values in code (categories, case, units), since the model's wording changes between runs.
-- Parse each guideline page once and cache the markdown. Before chunking, strip image descriptions, running headers, and the reference list.
-- The right chunk can fall outside the top 3, so check retrieval against a few questions with known answers before trusting it.
+Each point applies only if the app uses that feature. None of them says what to build.
+
+- If the app shows chat answers, only the text blocks belong in them, from both chat models. Command A+ can't turn thinking off.
+- If the app calls the API, a 422 `NO_VALID_RESPONSE_GENERATED` can be retried once before falling back or showing an error.
+- If the app extracts values, the model's wording changed between runs, so categories and case need normalizing and validating in code. Units stayed as written, so mixed units in notes need converting before use.
+- If the app parses guideline PDFs, parsing each page once and caching the markdown avoids repeating a slow step. Stripping image descriptions, running headers, and the reference list before chunking kept them out of search results.
+- If the app retrieves passages, the right chunk can fall outside the top 3, so retrieval needs checking against a few questions with known answers.
 
 ## Follow-up tests
 
@@ -100,7 +102,7 @@ Four short fictional notes, two about blood sugar and two about chest symptoms. 
 - Negation held. All 33 denied symptoms went to the denied list, and none to the present list. "?ACS" and "r/o MI" went to the uncertain list.
 - The model kept a value the note had corrected, unmarked, in 13 of 13 runs of that note. Its thinking mentioned the correction each time. In the one run of a troponin note, "<0.01" became a plain 0.01. Adding a `corrected_later` flag and a `value_as_written` text field to each lab, with one prompt rule, fixed both in a small test (3 of 3 and 2 of 2 runs), but that rule was written for exactly these cases. `value_as_written` sometimes included the unit, so parse it with a regex.
 - Units stayed as written in every extraction. Converting them in code was right 14 of 14 times. Asking the model to convert was also right 14 of 14 times, with one run per note, but code can't slip and costs no call.
-- Don't set temperature to 0. In 4 of 8 runs at temperature 0, with or without `seed=42`, the thinking got stuck repeating one sentence. Every loop stopped at exactly 63,000 reasoning tokens after about 3 minutes. 3 of the 5 loops seen in all returned text that wasn't JSON (`finish_reason` MAX_TOKENS), despite `response_format`. At the default temperature, 1 of 20 answered Command A+ calls looped. It was one of the 5 runs with the `corrected_later` schema, and it took 177.5 s but still returned valid JSON. The 20 include 4 unit-conversion calls and 2 runs with `seed=42` alone. Across 5 default runs of one note, the JSON text differed every time, but the facts matched except whether "confused" was listed (1 of 5).
+- Temperature 0 caused loops. In 4 of 8 runs at temperature 0, with or without `seed=42`, the thinking got stuck repeating one sentence. Every loop stopped at exactly 63,000 reasoning tokens after about 3 minutes. 3 of the 5 loops seen in all returned text that wasn't JSON (`finish_reason` MAX_TOKENS), despite `response_format`. At the default temperature, 1 of 20 answered Command A+ calls looped. It was one of the 5 runs with the `corrected_later` schema, and it took 177.5 s but still returned valid JSON. The 20 include 4 unit-conversion calls and 2 runs with `seed=42` alone. Across 5 default runs of one note, the JSON text differed every time, but the facts matched except whether "confused" was listed (1 of 5).
 - These calls were slow: 12 to 31 s without a loop (median about 15 s), with 3,050 to 9,405 reasoning tokens. That's much slower than the practice run's short extraction (2.4 to 5.4 s). The schema here was bigger, with a quote for every item, and the notes were messier, but which of these made the model think longer wasn't tested. This notebook allowed 180 s per call through `request_options`, which is why the 3-minute loops could finish. An earlier, unfinished draft of this test used the 60 s client timeout, and 9 of its 23 calls timed out, 6 of them at the default temperature. A thinking budget wasn't tried on these notes.
 - Smaller misses on the main note (13 runs):
   - "found him confused this AM" was left out of the present symptoms 8 of 13 times.
@@ -180,18 +182,20 @@ That was 21 chat calls, with 1 or 2 runs per condition.
 - A patient with nothing documented still gets a probability near an average patient's (0.17 for logistic regression and 0.19 for the linear probability model here), with no warning. Only `imputed_fields` and the `imputed` flags in `top_drivers` show it.
 - It hasn't run in the real HDN, which has Python 3.10.13 from conda-forge.
 
-### What the follow-up tests mean for the code
+### What the follow-up tests could mean for the code
 
-- Require an exact quote for every extracted item and check it in code. A failed quote is a real warning sign, since none failed in these tests.
-- Give the extraction schema fields for what notes contain, such as `corrected_later` and `value_as_written`, with a prompt rule that explains them, and drop corrected values in code. That fix was tested on only 5 runs, with a rule written for the planted cases. Keep units as written and convert them in code. Normalize drug names and categories in code too.
-- Leave temperature at its default. Before using an extraction, check that `finish_reason` is COMPLETE and validate the text with Pydantic.
-- Expect 12 to 31 s for a rich extraction from a messy note, and about 3 minutes when the thinking loops (1 of 20 calls at the default temperature). Show progress, give those calls a longer per-request timeout (`request_options={"timeout": ...}`), and retry an HTTP 500 once. Test whether a thinking budget keeps such extractions accurate before relying on one.
-- Default to search over sending a whole guideline: embed the query, take the cosine top 8, rerank to the top 3. Embed several queries in one call when you can, since the embed and rerank limits are shared.
-- Check that each answer has citations, and that each cited chunk contains the cited numbers or terms. Map citations onto the raw answer text first, then strip any placeholders the model wrote, so the offsets stay valid.
-- When retrieval finds nothing relevant, decline in code instead of asking the model for clinical advice. Use the decision-support system message with the NO_GUIDELINE_SUPPORT line as a backup, and check `text.strip().startswith("NO_GUIDELINE_SUPPORT")`. It was tried once per case and never with irrelevant excerpts, which is the only case it would catch once code handles empty retrieval, so test that first.
-- Show the clinician-review banner in the UI yourself. Compute doses, dates, and other arithmetic in code, and write explicit guideline rules as checks. Don't rely on `safety_mode`.
-- Cap thinking (for example `token_budget=64`) only for simple, validated steps such as short extractions.
-- In the UI, show a status as soon as the stream starts. Stream the answer once its text begins, and add citation markers as they arrive.
-- For the demo, warm up with one call per schema and per tool set at startup. Treat it as a check that the API accepts them, not as a speed-up.
-- Catch `httpx.TimeoutException` separately from `ApiError`.
-- Convert values to the Stage 1 model's units before scoring, and check `imputed_fields` before trusting a probability.
+Each point applies only if the app uses that feature. None of them says what to build.
+
+- If the app extracts values from notes, an exact quote for every item can be checked in code against the note. None of 174 quotes failed that check, so a failed quote would be a real warning sign.
+- Schema fields for what notes contain, such as `corrected_later` and `value_as_written`, with a prompt rule that explains them, fixed the corrected-value problem in a small test. That was 5 runs, with a rule written for the planted cases. Corrected values can then be dropped in code. Converting units in code was right 14 of 14 times, and so was asking the model to convert, but code costs no call. Drug names and categories varied between runs, so they need normalizing.
+- If extraction uses Command A+, the default temperature avoided most of the loops seen at temperature 0. Checking that `finish_reason` is COMPLETE, and validating the text with Pydantic, catches the loops that end without valid JSON.
+- A rich extraction from a messy note took 12 to 31 s, and about 3 minutes when the thinking looped (1 of 20 calls at the default temperature). The per-request timeout (`request_options={"timeout": ...}`) has to allow for that whether or not someone waits. If someone does, showing progress is one option. An HTTP 500 happened once in 30 calls, and retrying once is one way to handle it. Whether a thinking budget keeps such extractions accurate wasn't tested.
+- If the app grounds answers in a guideline, search (embed the query, take the cosine top 8, rerank to the top 3) did at least as well as sending the whole chapter, faster and with less input. Embedding several queries in one call saves calls against the shared embed and rerank limits.
+- If the app shows citations, a check that each answer has them, and that each cited chunk contains the cited numbers or terms, would catch the missing citations and the facts cited to the wrong chunk. It might not catch the metformin answer, whose cited excerpt is about the same drug but says the opposite. Citations map onto the raw answer text, so any placeholders the model wrote need stripping after the mapping, to keep the offsets valid.
+- If the app gives clinical advice from retrieved excerpts, the model often gave advice with no excerpts attached, so empty retrieval needs handling in code, and declining is one option. The decision-support system message with the NO_GUIDELINE_SUPPORT line (check `text.strip().startswith("NO_GUIDELINE_SUPPORT")`) can back that up. It was tried once per case and never with irrelevant excerpts, which is the only case it would catch once code handles empty retrieval, so it needs testing first.
+- The model added no review note on its own, so if the app shows one, the app has to add it. The model's doses and dates weren't reliable, so code is the safer place for doses, dates, and other arithmetic, and explicit guideline rules can be checks in code. `safety_mode` changed nothing visible.
+- If the app caps thinking, a cap such as `token_budget=64` worked only on a simple, validated step, a short extraction.
+- If the app streams, the first event came in about 0.1 s, so a status can show almost at once. The answer text starts after the thinking. In the one stream with documents, each of its 3 citations arrived right after its span had streamed.
+- If the demo calls the API live, one call per schema and per tool set at startup checks that the API accepts them. The tests saw no first-call delay for it to remove (one sequence each).
+- `httpx.TimeoutException` arrives separately from `ApiError`, so code that catches only `ApiError` misses timeouts.
+- Whatever model the app scores with, values need converting to its units first, since a wrong unit flipped a prediction with no error. If the app uses the prep loader, a patient with nothing documented still got a near-average probability with no warning. Only `imputed_fields` and the `imputed` flags in `top_drivers` show which inputs were filled with training medians.
