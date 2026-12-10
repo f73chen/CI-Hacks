@@ -12,7 +12,7 @@ Background on the task, the clinical basics, the published evidence, and what to
 
 **Official challenge statement:** "Design an AI system that identifies early warning signals of heart attacks based on patient data and facilitates early investigation and treatment."
 
-**Prediction task** (from the GEMINI data overview, which isn't in this repo): identify encounters where an acute myocardial infarction (MI) was present at presentation, using information available during the first six hours.
+**Prediction task** (from the GEMINI data overview, which this repo has [in part](../official/gemini-data-overview.md)): identify encounters where an acute myocardial infarction (MI) was present at presentation, using information available during the first six hours.
 
 - **Data:** synthetic general internal medicine (GIM) encounters, with patients presenting for a range of concerns. The overview says the data is simulated and not meant for real-world clinical use.
 - **Label:** `1` if acute MI was present at presentation, `0` otherwise. The overview says only that the label isn't defined by a single test result.
@@ -178,7 +178,7 @@ More population and policy context is in [canada-india-context-brief.md](canada-
 
 "Abstract" means only the abstract or summary was available.
 
-- Official: the GEMINI data overview (not in this repo) and [the Cohere handbook](../official/cohere-technical-handbook.pdf)
+- Official: the GEMINI data overview ([partial copy](../official/gemini-data-overview.md), without most of the background) and [the Cohere handbook](../official/cohere-technical-handbook.pdf)
 - Thygesen et al., Fourth Universal Definition of Myocardial Infarction, 2018: https://academic.oup.com/eurheartj/article/40/3/237/5079081
 - Byrne et al., 2023 ESC Guidelines for the management of acute coronary syndromes: https://academic.oup.com/eurheartj/article/44/38/3720/7243210
 - Canadian troponin sources:
