@@ -4,15 +4,18 @@ Only what's under "Decided" has been agreed by the team. Everything in docs/rese
 
 ## Decided
 
-Nothing yet. Each entry: date · decision · who agreed · reason (optional)
+Each entry: date · decision · who agreed · reason (optional)
+
+- Dec 9 · Track: diabetes · the team, as Grace reported on Dec 10
+- Dec 9 · Lean toward riskier, more ambitious, and more impactful solutions, such as agents · the team, as Grace reported on Dec 10
+- Dec 9 · Aim to max out the rubric, without feature bloat. The demo needs a cohesive story and a sensible UI and UX. The problem can be one that's very costly or affects many people, where current solutions fall short in a way the team can prototype with the tools available · the team, as Grace reported on Dec 10
 
 ## Still open
 
 For the team:
 
-- Track
 - Product: the user, the moment, and what it does
-- Level of automation, and how agentic
+- Level of automation, and which steps are agentic
 - Which error direction matters more: catching more cases, or safely ruling out
 - Stage 1 model family and features
 - Stage 1 export format (the handbook prefers a compact JSON artifact, XGBoost JSON, or ONNX over pickle or joblib)
