@@ -58,6 +58,9 @@
 - **Next check:** "Now (was 07:30)" for a call or symptom; 15 minutes after a low reading, labelled "recheck after treatment"; otherwise the next routine time.
 - **Actions:** "On my way" on an unanswered call. A reading box and "Save reading" once the nurse is with the patient. "Add a check" on every row, which becomes "Remove added check" and shows a dashed "Added by you, HH:MM" flag.
 - A saved reading clears that patient's call and symptoms.
+- **Changed rows:** a row with a new plan, symptom or call since the nurse last looked is tinted and says "New. Tap the row once seen." Tapping it, answering the call or saving a reading clears the mark, never the symptom or the call.
+- **Unanswered call:** after 5 minutes (`ESCALATE_AFTER_MINUTES`) with no "On my way", the row adds "No answer for 5 min. Shown to every nurse". The longest-waiting call is listed first. The demo clock only moves when something happens, so this shows once other events have moved it on.
+- **Step-down:** a reading above 3.9 after a low one ends the 15-minute rechecks. The row shows "Back to 5.2, HH:MM. Routine checks" and the next routine time.
 - **Low reading (3.9 or lower):** a dark panel with the four protocol steps from Chapter 14, recommendations 8 to 12, shown only if the doctor left the protocol on.
 - **Over capacity:** when ordered plus added checks need more minutes than the shift has (5 minutes a check, 20 spare minutes a nurse), a banner gives both numbers and says nothing has been dropped. Extra nurses never add checks.
 
@@ -69,7 +72,8 @@
 - Under the buttons: "Tapping a picture tells your nurse. It does not call them." and, after a tap, "Your nurse can see this and will check your sugar sooner."
 - "Call my nurse" becomes "Calling your nurse" with a Cancel button, then "Your nurse is coming" once the nurse presses "On my way".
 - A fixed line: "Hard to wake, or can't swallow? Use the call bell or shout for help now."
-- No percentage, no tier, and never the words low risk or slight risk.
+- A picker above the card sets which patient this tablet is for, and the card's language: English, Hindi or Punjabi (`mockup/cardtext.js`). The Hindi and Punjabi are drafts that a fluent speaker has not checked yet.
+- No percentage, no tier, and never the words low risk or slight risk, in any language.
 
 ## Look
 

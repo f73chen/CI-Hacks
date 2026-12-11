@@ -76,7 +76,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
 th,td{border-bottom:1px solid var(--line);padding:14px;text-align:left;vertical-align:top;font-weight:400}
 thead th{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;background:#F7F9FA}
 tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
-tr.calling th{box-shadow:inset 5px 0 0 var(--ink)}tr.raised th{box-shadow:inset 5px 0 0 #D98A3D}tr.calling{background:#F7F9FA}
+tr.calling th{box-shadow:inset 5px 0 0 var(--ink)}tr.raised th{box-shadow:inset 5px 0 0 #D98A3D}tr.calling{background:#F7F9FA}tr.unseen{cursor:pointer;background:var(--bluebg)}.newmark{display:block;font-size:13px;font-weight:700;color:var(--blue)}
 .who{display:flex;flex-direction:column;gap:3px}.who b{font-size:17px}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
 .pill{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#E8ECF0;color:#3B4853}
@@ -85,7 +85,7 @@ tr.calling th{box-shadow:inset 5px 0 0 var(--ink)}tr.raised th{box-shadow:inset 
 .flag{margin-top:6px;display:inline-block;font-size:13px;font-weight:700;padding:3px 8px;border-radius:6px;border:2px dashed var(--warn);color:var(--warn)}
 .do{display:flex;flex-direction:column;gap:8px}
 .phone{width:390px;min-height:844px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.35}
-.cardpick{width:390px;margin:0 auto 10px;justify-content:center}.cardpick select{height:44px;border:2px solid var(--ink);border-radius:10px;padding:0 10px;font:inherit;background:#fff}
+.cardpick{width:440px;max-width:100%;margin:0 auto 10px;justify-content:center}.cardpick select{height:44px;border:2px solid var(--ink);border-radius:10px;padding:0 10px;font:inherit;background:#fff}
 .phone.empty{justify-content:center;text-align:center;color:var(--muted)}
 h1.ph{font-size:24px}
 .pillbtn{height:48px;border-radius:24px;border:2px solid var(--ink);font-size:17px;display:flex;align-items:center;gap:8px}
@@ -110,6 +110,7 @@ h1.ph{font-size:24px}
 <main id="app"></main>
 <script src="fixtures.js"></script>
 <script src="logic.js"></script>
+<script src="cardtext.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
 </body>

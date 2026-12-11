@@ -97,7 +97,14 @@
   var SEVERE = { confused: true, hard_to_wake: true };
 
   /* TEAM DECIDES. The same names and values as app/doctor_backend/config.py; change both together. */
-  var CONFIG = { EXTRA_CHECK_CUTOFF: 0.05, MAX_EXTRA_CHECKS_PER_NIGHT: 2, EXTRA_CHECK_TIMES: ['23:30', '02:30'] };
+  var CONFIG = { EXTRA_CHECK_CUTOFF: 0.05, MAX_EXTRA_CHECKS_PER_NIGHT: 2, EXTRA_CHECK_TIMES: ['23:30', '02:30'], ESCALATE_AFTER_MINUTES: 5 };
+
+  /* Minutes from one HH:MM to a later one, across midnight. A time that looks earlier counts as 0. */
+  function minutesBetween(from, to) {
+    var m = function (t) { var p = String(t).split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+    var d = (m(to) - m(from) + 1440) % 1440;
+    return isNaN(d) || d > 720 ? 0 : d;
+  }
 
   /* Tier is "high" at or above the cut-off, "routine" below it or when there is no probability. */
   function tierFor(probability, cutoff) {
@@ -139,7 +146,18 @@
       var reading = lastRead >= 0 ? ev[lastRead] : null;
       var low = reading && parseFloat(reading.detail) <= 3.9;       // Chapter 16's number
       var priority = call && !acked ? 0 : severe ? 1 : (call || symptoms.length) ? 2 : 3;
+      // Changed since the nurse last looked: something from the bedside after her last tap, answer or reading.
+      var lastLook = -1, looked = false;
+      ev.forEach(function (e, i) { if (e.type === 'seen' || e.type === 'ack' || e.type === 'reading') lastLook = i; if (e.type === 'seen') looked = true; });
+      var changed = ev.slice(lastLook + 1).some(function (e) { return e.type === 'symptom' || e.type === 'call' || e.type === 'cancel_call'; });
+      // A call nobody has answered for ESCALATE_AFTER_MINUTES goes to every nurse.
+      var wait = opts.escalateAfter == null ? CONFIG.ESCALATE_AFTER_MINUTES : opts.escalateAfter;
+      var escalated = !!(call && !acked && opts.now && minutesBetween(call.at, opts.now) >= wait);
+      // Step-down: a reading above 3.9 after a low one ends the 15-minute rechecks; routine checks resume.
+      var before = lastRead > 0 ? ev.slice(0, lastRead).filter(function (e) { return e.type === 'reading'; }).slice(-1)[0] : null;
+      var recovered = !!(reading && !low && before && parseFloat(before.detail) <= 3.9);
       return { p: p, call: call, acked: acked, symptoms: symptoms, reading: reading, low: !!low, priority: priority,
+        changed: changed, looked: looked, escalated: escalated, recovered: recovered,
         now: priority < 3, added: ev.filter(function (e) { return e.type === 'nurse_flag'; }).slice(-1)[0] || null,
         removed: false };
     });
@@ -147,7 +165,7 @@
       var ev = events.filter(function (e) { return e.patient === r.p.id && (e.type === 'nurse_flag' || e.type === 'remove_flag'); });
       r.added = ev.length && ev[ev.length - 1].type === 'nurse_flag' ? ev[ev.length - 1] : null;
     });
-    rows.sort(function (a, b) { return a.priority - b.priority || a.p.rank - b.p.rank; });
+    rows.sort(function (a, b) { return a.priority - b.priority || (b.escalated - a.escalated) || a.p.rank - b.p.rank; });
     var extra = 0, added = 0;
     rows.forEach(function (r) { extra += (r.p.extra_checks || []).length; if (r.added) added++; });
     var need = (extra + added) * (opts.minutesPerCheck || 5), have = (opts.nurses || 2) * (opts.spareMinutesPerNurse || 20);
@@ -164,6 +182,6 @@
     return patients.filter(getsCard).sort(function (a, b) { return Number(a.bed) - Number(b.bed); });
   }
 
-  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, doseFor: doseFor, rankQueue: rankQueue, getsCard: getsCard, cardPatients: cardPatients, tierFor: tierFor, capChecks: capChecks, extraChecksFor: extraChecksFor, CONFIG: CONFIG, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
+  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, doseFor: doseFor, rankQueue: rankQueue, minutesBetween: minutesBetween, getsCard: getsCard, cardPatients: cardPatients, tierFor: tierFor, capChecks: capChecks, extraChecksFor: extraChecksFor, CONFIG: CONFIG, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

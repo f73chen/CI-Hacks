@@ -14,6 +14,8 @@
   let S = fresh();
   try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.step) S = Object.assign(fresh(), saved, { loading: false }); } catch (e) {}
   let readingDraft = '';
+  let cardLang = 'en';                                 // the language this screen's bedside card is in
+  const cardText = () => CardText.TEXT[cardLang] || CardText.TEXT.en;
   let cardFor = null;                                  // which patient's bedside card this screen shows
   const chan = 'BroadcastChannel' in window ? new BroadcastChannel(KEY) : null;
   if (chan) chan.onmessage = (e) => { S = e.data; render(); };
@@ -50,7 +52,7 @@
   function stamp(type) {
     const bedside = type === 'symptom' || type === 'call';
     if (!S.night && bedside) { S.night = true; S.clock = '03:10'; }
-    else S.clock = plus(S.clock, { call: 2, ack: 1, reading: 5 }[type] || 1);
+    else S.clock = plus(S.clock, type === 'seen' ? 0 : ({ call: 2, ack: 1, reading: 5 }[type] || 1));
     return S.clock;
   }
   function addEvent(patient, type, detail) {
@@ -70,7 +72,7 @@
       classes: (S.extract.home_meds || []).map((m) => m.cls) });
     return list;
   }
-  const queue = () => Logic.rankQueue(patients(), S.events, { nurses: S.nurses });
+  const queue = () => Logic.rankQueue(patients(), S.events, { nurses: S.nurses, now: S.clock });
   const SYMPTOMS = [['shaky', 'Shaky'], ['sweaty', 'Sweaty'], ['heart_pounding', 'Heart pounding'], ['very_hungry', 'Very hungry'], ['confused', 'Confused'], ['hard_to_wake', 'Hard to wake']];
   const label = (id) => (SYMPTOMS.find((s) => s[0] === id) || [id, id])[1];
 
@@ -104,15 +106,16 @@
     call() { const r = cardRow(); if (r) addEvent(r.p.id, 'call'); },
     cancelCall() { const r = cardRow(); if (r) addEvent(r.p.id, 'cancel_call'); },
     ack(id) { addEvent(id, 'ack'); },
+    seen(id) { addEvent(id, 'seen'); },
     saveReading(id) { if (String(readingDraft).trim()) { const v = readingDraft; readingDraft = ''; addEvent(id, 'reading', v); } },
     addCheck(id) { addEvent(id, 'nurse_flag'); },
     removeCheck(id) { addEvent(id, 'remove_flag'); },
     nurses(d) { set({ nurses: Math.max(1, Math.min(6, S.nurses + Number(d))) }); },
-    reset() { readingDraft = ''; cardFor = null; set(fresh()); },
+    reset() { readingDraft = ''; cardFor = null; cardLang = 'en'; set(fresh()); },
     listen() {
       try {
-        const u = new SpeechSynthesisUtterance('We are watching your sugar tonight. If you feel shaky, sweaty, very hungry, confused, or your heart is pounding, tap the picture. To call your nurse, press the big button.');
-        u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u);
+        const t = cardText(), u = new SpeechSynthesisUtterance(t.listenText);
+        u.lang = t.lang; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u);
       } catch (e) {}
     }
   };
@@ -193,18 +196,22 @@
     const row = (r) => {
       const p = r.p, high = (p.extra_checks || []).length > 0 || p.tier === 'high';
       const badges = [];
+      const newPlan = p.id === GUPTA && !S.night && !r.looked && !S.events.some((e) => e.patient === GUPTA && e.type !== 'seen');
+      const unseen = r.changed || newPlan;
       if (r.call) badges.push(r.acked ? ['info', 'You answered, ' + r.acked.at] : ['call', 'Calling, ' + r.call.at]);
+      if (r.escalated) badges.push(['call', 'No answer for ' + Logic.CONFIG.ESCALATE_AFTER_MINUTES + ' min. Shown to every nurse']);
       r.symptoms.forEach((s) => badges.push(['symptom', label(s)]));
       if (r.now) badges.push(['info', 'Moved earlier']);
       if (r.low) badges.push(['call', 'Low ' + r.reading.detail + ', ' + r.reading.at]);
-      if (p.id === GUPTA && !S.night && !S.events.some((e) => e.patient === GUPTA)) badges.push(['info', 'New plan, signed ' + S.signedAt]);
+      if (r.recovered) badges.push(['info', 'Back to ' + r.reading.detail + ', ' + r.reading.at + '. Routine checks']);
+      if (newPlan) badges.push(['info', 'New plan, signed ' + S.signedAt]);
       let next = S.night ? '07:30' : '21:00', sub = S.night ? 'before breakfast' : 'bedtime';
       if (r.now) { next = 'Now'; sub = 'was ' + (S.night ? '07:30' : '21:00'); }
       else if (r.low) { next = plus(r.reading.at, 15); sub = 'recheck after treatment'; }
       const extras = !(p.extra_checks || []).length ? 'None' : p.extra_checks.map((t) => t + (S.night ? ' done' : '')).join(' · ');
       const atBedside = r.now && (!r.call || r.acked);
-      return `<tr class="${r.priority === 0 ? 'calling' : r.now ? 'raised' : ''}">
-        <th scope="row"><div class="who"><b>Bed ${esc(p.bed)} · ${esc(p.name)}</b><span class="muted">${esc(p.why)}</span></div></th>
+      return `<tr class="${r.priority === 0 ? 'calling' : r.now ? 'raised' : ''} ${unseen ? 'unseen' : ''}" ${unseen ? `data-act="seen" data-arg="${p.id}"` : ''}>
+        <th scope="row"><div class="who"><b>Bed ${esc(p.bed)} · ${esc(p.name)}</b><span class="muted">${esc(p.why)}</span>${unseen ? '<span class="newmark">New. Tap the row once seen.</span>' : ''}</div></th>
         <td><div class="pills"><span class="pill ${high ? 'high' : ''}">${high ? 'High' : 'Routine'}</span>${badges.map((b) => `<span class="pill ${b[0]}">${esc(b[1])}</span>`).join('')}</div></td>
         <td><b class="time">${next}</b><div class="muted">${sub}</div></td>
         <td>${extras}${r.added ? `<div class="flag">Added by you, ${esc(r.added.at)}</div>` : ''}</td>
@@ -258,18 +265,20 @@
   function bedside() {
     const rows = cardRows(), r = cardRow();
     if (!r) return `<div class="phone empty"><div class="q">Nothing here yet</div><p>The bedside card appears after the doctor signs the plan. Every patient on insulin or a sulfonylurea gets one.</p></div>`;
-    return `<div class="row cardpick"><label class="lab" for="cardfor">This tablet is at</label><select id="cardfor" data-input="cardFor">${rows.map((z) => `<option value="${esc(z.p.id)}" ${z.p.id === r.p.id ? 'selected' : ''}>Bed ${esc(z.p.bed)} · ${esc(z.p.name)}</option>`).join('')}</select></div>
-    <div class="phone">
-      <div class="row between"><b>${esc(r.p.name)} · Bed ${esc(r.p.bed)}</b><button class="btn pillbtn" data-act="listen">${svg('sound', 24)}Listen</button></div>
-      <h1 class="ph">We are watching your sugar tonight</h1>
-      <div>${S.night ? 'Your next check is at 7:30 am, before breakfast. A small finger prick.' : (r.p.extra_checks || []).length ? 'Next checks: 11:30 pm and 2:30 am. A small finger prick. We may wake you.' : 'We check your sugar before meals and at bedtime. A small finger prick.'}</div>
-      <div class="q small">Feel any of these? Tap it.</div>
-      <div class="grid2">${SYMPTOMS.map((s) => `<button class="tilebtn ${r.symptoms.includes(s[0]) ? 'on' : ''}" aria-pressed="${r.symptoms.includes(s[0])}" data-act="symptom" data-arg="${s[0]}">${svg(s[0], 32)}${s[1]}</button>`).join('')}</div>
-      <div class="told">${r.symptoms.length ? 'Your nurse can see this and will check your sugar sooner.' : 'Tapping a picture tells your nurse. It does not call them.'}</div>
-      ${r.call ? `<div class="calling"><div><div class="q">${r.acked ? 'Your nurse is coming' : 'Calling your nurse'}</div><div class="dim">${r.acked ? 'Stay in bed.' : 'Waiting for them to answer.'}</div></div>
-          ${r.acked ? '' : '<button class="btn darkbtn" data-act="cancelCall">Cancel</button>'}</div>`
-        : `<button class="callbtn" data-act="call">${svg('bell', 32)}Call my nurse</button>`}
-      <div class="urgent"><b>Hard to wake, or can't swallow?</b> Use the call bell or shout for help now.</div></div>`;
+    const t = cardText();
+    return `<div class="row cardpick"><label class="lab" for="cardfor">This tablet is at</label><select id="cardfor" data-input="cardFor">${rows.map((z) => `<option value="${esc(z.p.id)}" ${z.p.id === r.p.id ? 'selected' : ''}>Bed ${esc(z.p.bed)} · ${esc(z.p.name)}</option>`).join('')}</select>
+      <select id="cardlang" aria-label="Language" data-input="cardLang">${Object.keys(CardText.LANGS).map((k) => `<option value="${k}" ${k === cardLang ? 'selected' : ''}>${esc(CardText.LANGS[k])}</option>`).join('')}</select></div>
+    <div class="phone" lang="${esc(t.lang)}">
+      <div class="row between"><b>${esc(r.p.name)} · Bed ${esc(r.p.bed)}</b><button class="btn pillbtn" data-act="listen">${svg('sound', 24)}${esc(t.listen)}</button></div>
+      <h1 class="ph">${esc(t.heading)}</h1>
+      <div>${esc(S.night ? t.checksNight : (r.p.extra_checks || []).length ? t.checksExtra : t.checksRoutine)}</div>
+      <div class="q small">${esc(t.feel)}</div>
+      <div class="grid2">${SYMPTOMS.map((s) => `<button class="tilebtn ${r.symptoms.includes(s[0]) ? 'on' : ''}" aria-pressed="${r.symptoms.includes(s[0])}" data-act="symptom" data-arg="${s[0]}">${svg(s[0], 32)}${esc(t[s[0]])}</button>`).join('')}</div>
+      <div class="told">${esc(r.symptoms.length ? t.toldAfter : t.toldBefore)}</div>
+      ${r.call ? `<div class="calling"><div><div class="q">${esc(r.acked ? t.coming : t.calling)}</div><div class="dim">${esc(r.acked ? t.stay : t.waiting)}</div></div>
+          ${r.acked ? '' : '<button class="btn darkbtn" data-act="cancelCall">' + esc(t.cancel) + '</button>'}</div>`
+        : `<button class="callbtn" data-act="call">${svg('bell', 32)}${esc(t.call)}</button>`}
+      <div class="urgent"><b>${esc(t.urgentBold)}</b> ${esc(t.urgentRest)}</div></div>`;
   }
 
   /* ---------- shell ---------- */
@@ -294,7 +303,8 @@
     if (k === 'dose') set({ doses: Object.assign({}, S.doses, { [e.target.dataset.key]: e.target.value }), draft: !!S.signedAt });
     if (k === 'reading') readingDraft = e.target.value;
   });
-  document.addEventListener('change', (e) => { if (e.target.dataset.input === 'cardFor') { cardFor = e.target.value; render(); } });
+  document.addEventListener('change', (e) => { if (e.target.dataset.input === 'cardFor') { cardFor = e.target.value; render(); }
+    if (e.target.dataset.input === 'cardLang') { cardLang = e.target.value; render(); } });
   window.addEventListener('hashchange', render);
   render();
 

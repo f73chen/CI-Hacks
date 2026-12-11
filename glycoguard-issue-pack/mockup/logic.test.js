@@ -80,4 +80,42 @@ assert.deepEqual(L.cardPatients([
   { id: 'a', bed: '11', signed: true, classes: ['sulfonylurea'] }, { id: 'b', bed: '2', signed: true, classes: ['insulin_basal'] },
   { id: 'c', bed: '1', signed: true, classes: ['metformin'] }, { id: 'd', bed: '4', signed: false, classes: ['insulin_basal'] }
 ]).map((p) => p.id), ['b', 'a']);
+
+// changed rows: something from the bedside since the nurse last tapped, answered or took a reading
+const row = (events, opts) => L.rankQueue(ward, events, opts).rows.find((r) => r.p.id === 'gupta');
+assert.equal(row([]).changed, false);
+assert.equal(row([{ patient: 'gupta', type: 'symptom', detail: 'shaky' }]).changed, true);
+assert.equal(row([{ patient: 'gupta', type: 'symptom', detail: 'shaky' }, { patient: 'gupta', type: 'seen' }]).changed, false);
+assert.deepEqual(row([{ patient: 'gupta', type: 'symptom', detail: 'shaky' }, { patient: 'gupta', type: 'seen' }]).symptoms, ['shaky']);   // seen clears the mark, not the symptom
+assert.equal(row([{ patient: 'gupta', type: 'symptom', detail: 'shaky' }, { patient: 'gupta', type: 'seen' }, { patient: 'gupta', type: 'call' }]).changed, true);
+assert.equal(row([{ patient: 'gupta', type: 'call' }, { patient: 'gupta', type: 'ack' }]).changed, false);
+assert.equal(row([{ patient: 'rossi', type: 'symptom', detail: 'shaky' }]).changed, false);                // another patient's event
+assert.equal(row([{ patient: 'gupta', type: 'nurse_flag' }]).changed, false);                              // her own action is not news to her
+// escalation: a call nobody has answered for ESCALATE_AFTER_MINUTES
+assert.equal(L.CONFIG.ESCALATE_AFTER_MINUTES, 5);
+assert.equal(L.minutesBetween('23:58', '00:04'), 6); assert.equal(L.minutesBetween('03:12', '03:10'), 0);
+const calling = [{ patient: 'gupta', type: 'call', at: '03:10' }];
+assert.equal(row(calling, { now: '03:14' }).escalated, false);
+assert.equal(row(calling, { now: '03:15' }).escalated, true);
+assert.equal(row(calling, { now: '03:13', escalateAfter: 3 }).escalated, true);
+assert.equal(row(calling).escalated, false);                                                               // no clock, no claim
+assert.equal(row(calling.concat([{ patient: 'gupta', type: 'ack', at: '03:20' }]), { now: '03:30' }).escalated, false);
+assert.equal(row(calling.concat([{ patient: 'gupta', type: 'cancel_call', at: '03:11' }]), { now: '03:30' }).escalated, false);
+q = L.rankQueue(ward, [{ patient: 'okafor', type: 'call', at: '03:16' }, { patient: 'gupta', type: 'call', at: '03:10' }], { now: '03:17' });
+assert.deepEqual(q.rows.slice(0, 2).map((r) => r.p.id), ['gupta', 'okafor']);                              // the longest-waiting call first
+// step-down: a reading above 3.9 after a low one
+const low = [{ patient: 'gupta', type: 'reading', detail: '3.6', at: '03:18' }];
+assert.equal(row(low).recovered, false); assert.equal(row(low).low, true);
+assert.equal(row(low.concat([{ patient: 'gupta', type: 'reading', detail: '3.9', at: '03:33' }])).recovered, false);   // 3.9 is still low
+const back = row(low.concat([{ patient: 'gupta', type: 'reading', detail: '5.2', at: '03:33' }]));
+assert.equal(back.recovered, true); assert.equal(back.low, false); assert.equal(back.priority, 3);
+assert.equal(row([{ patient: 'gupta', type: 'reading', detail: '5.2' }]).recovered, false);                // never low, nothing to step down from
+
+// the bedside card's words: every language has every line, and none carries a percentage or risk wording
+const T = require('./cardtext.js');
+Object.keys(T.TEXT).forEach((lang) => {
+  assert.deepEqual(Object.keys(T.TEXT[lang]).sort(), Object.keys(T.TEXT.en).sort(), lang);
+  Object.keys(T.TEXT[lang]).forEach((k) => { const v = T.TEXT[lang][k]; assert.ok(String(v).trim(), lang + '.' + k); assert.ok(!/%|risk|tier/i.test(v), lang + '.' + k); });
+});
+assert.deepEqual(Object.keys(T.LANGS), Object.keys(T.TEXT));
 console.log('logic.js: all checks passed');
