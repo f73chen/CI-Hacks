@@ -62,3 +62,5 @@ cd doctor_backend
 ```
 
 The Python suite uses fictional data and a mocked Cohere client. Run it with any Python 3.10+ interpreter with NumPy installed.
+
+The Doctor intake can also be cleared with **Patient intake → Start a new fictional intake**. The Doctor view presents a fixed, source-linked monitoring review prompt for documented diabetes and a separate medication review using the retrieved guideline context. The fixed prompt is a general guideline recommendation for clinician review, with individual monitoring decisions left to the clinician. The offline score is illustrative for every intake. A trained-model score requires the approved live handoff described above.
