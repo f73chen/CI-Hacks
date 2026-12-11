@@ -17,20 +17,55 @@ assert.equal(d.insulin_basal.action, 'reduce'); assert.equal(d.insulin_basal.opt
 assert.equal(d.metformin.action, 'reduce'); assert.equal(d.metformin.dose_default, '500'); assert.equal(d.metformin.dose_unit, 'mg a day');
 assert.equal(d.insulin_basal.dose_default, null); assert.equal(d.insulin_basal.dose_unit, 'units once daily');   // never an insulin amount
 assert.equal(d.empagliflozin.action, 'continue'); assert.equal(d.linagliptin.action, 'continue');
-['metformin', 'empagliflozin', 'linagliptin'].forEach((k) => { assert.equal(d[k].passages.length, 2); assert.ok(d[k].caution); });   // Chapter 16 is shown, not applied
+['metformin', 'empagliflozin', 'linagliptin'].forEach((k) => { assert.equal(d[k].passages.length, k === 'empagliflozin' ? 4 : 2); assert.ok(d[k].caution); });
+assert.deepEqual(d.empagliflozin.passages.map((p) => p.source), ['Ch 13, Table 2', 'Ch 13, Figure 1', 'Ch 13, Table 1', 'Ch 16']);   // the benefit and the reasons to hold, side by side   // Chapter 16 is shown, not applied
 assert.deepEqual(d.metformin.evidence, ['eGFR 19', 'Takes 1,000 mg a day', '"Her oral intake has been reduced over the past 3 days"', '"acute kidney injury on chronic kidney disease"']);
 assert.ok(d.empagliflozin.evidence.includes('Has heart failure'));
 assert.deepEqual(d.insulin_basal.evidence, ['eGFR 19', 'Admission glucose 4.3']); assert.equal(d.insulin_basal.caution, null);
 assert.ok(!JSON.stringify(Object.assign({}, d.insulin_basal, { home_dose: '' })).match(/\b\d+\s*units/), 'no insulin amount is ever suggested');
 assert.equal(by(L.decideMeds(meds, { egfr: 19 })).linagliptin.caution, null);          // nothing in the note, nothing to caution about
-assert.equal(by(L.decideMeds(meds, { egfr: 50 })).metformin.action, null);              // no stored rule: the doctor chooses
+assert.equal(by(L.decideMeds(meds, {})).metformin.action, null);                         // eGFR unknown: no rule, the doctor chooses
+
+// Chapter 13, Table 2, every band (checked against the table's picture)
+const cell = (key, cls, egfr) => L.cellFor({ key, cls }, egfr);
+assert.deepEqual([75, 60, 59, 45, 44, 30, 29, 25, 24, 20, 19, 15, 14, 3].map(L.band),
+  ['60 or above', '60 or above', '45 to 59', '45 to 59', '30 to 44', '30 to 44', '25 to 29', '25 to 29', '20 to 24', '20 to 24', '15 to 19', '15 to 19', 'under 15 or dialysis', 'under 15 or dialysis']);
+assert.equal(L.band(null), null);
+assert.deepEqual([60, 45, 30, 25, 20, 15].map((e) => cell('metformin', 'metformin', e).limitMgPerDay), [2550, 2550, 1000, 500, 500, 500]);
+assert.equal(cell('metformin', 'metformin', 10).effect, 'avoid');
+assert.deepEqual([60, 30, 25, 20].map((e) => cell('empagliflozin', 'sglt2', e).limitMgPerDay), [25, 25, 10, 10]);
+assert.deepEqual([19, 10].map((e) => cell('empagliflozin', 'sglt2', e).effect), ['continue', 'continue']);
+assert.deepEqual([45, 30, 25, 24, 10].map((e) => cell('dapagliflozin', 'sglt2', e).effect), ['limit', 'limit', 'limit', 'continue', 'continue']);
+assert.deepEqual([60, 45, 30, 29].map((e) => cell('canagliflozin', 'sglt2', e).limitMgPerDay), [300, 100, 100, undefined]);
+assert.deepEqual([60, 30, 15, 10].map((e) => cell('linagliptin', 'dpp4', e).limitMgPerDay), [5, 5, 5, 5]);
+assert.deepEqual([45, 30, 15].map((e) => cell('saxagliptin', 'dpp4', e).limitMgPerDay), [5, 2.5, 2.5]); assert.equal(cell('saxagliptin', 'dpp4', 10).effect, 'avoid');
+assert.deepEqual([45, 30, 25, 10].map((e) => cell('sitagliptin', 'dpp4', e).limitMgPerDay), [100, 50, 25, 25]);
+assert.deepEqual([60, 30, 29, 15, 10].map((e) => cell('gliclazide', 'sulfonylurea', e).effect), ['limit', 'limit', 'reduce', 'reduce', 'avoid']);
+assert.deepEqual([60, 59, 10].map((e) => cell('glyburide', 'sulfonylurea', e).effect), ['limit', 'avoid', 'avoid']);
+assert.equal(cell('repaglinide', 'meglitinide', 10), null);                                // the table names only sulfonylureas there
+assert.deepEqual([25, 24].map((e) => cell('acarbose', 'acarbose', e).effect), ['limit', 'limited']);
+assert.deepEqual([60, 45, 44, 10].map((e) => cell('insulin_basal', 'insulin_basal', e).effect), ['none', 'none', 'reduce', 'reduce']);
+assert.equal(cell('insulin_other', 'insulin_other', 30).effect, 'reduce');
+assert.equal(cell('made_up_drug', 'tzd', 30), null);
+const one = (m, egfr) => L.decideMeds([m], { egfr })[0];
+d = one(meds[1], 50); assert.equal(d.action, 'continue'); assert.equal(d.dose_limit, 'at most 2550 mg a day');
+d = one(meds[1], 35); assert.equal(d.action, 'continue');                                   // 1,000 a day is exactly the limit at 30 to 44
+d = one(meds[1], 10); assert.equal(d.action, 'hold');
+d = one(Object.assign({}, meds[2], { home_dose: '25 mg once daily', daily_mg: 25 }), 22); assert.equal(d.action, 'reduce'); assert.equal(d.dose_default, '10');
+d = one(meds[2], 22); assert.equal(d.action, 'continue');
+d = one({ key: 'gliclazide', drug: 'Gliclazide', cls: 'sulfonylurea', home_dose: '80 mg twice daily', daily_mg: 160 }, 22);
+assert.equal(d.action, 'reduce'); assert.equal(d.dose_default, null); assert.equal(d.status_text, 'The rule suggests reduce. You set the dose.');
+d = one({ key: 'acarbose', drug: 'Acarbose', cls: 'acarbose', home_dose: '50 mg three times daily', daily_mg: 150 }, 22);
+assert.equal(d.action, null); assert.equal(d.status_text, 'Limited data at this kidney level. Your choice.');
+d = one(meds[0], 50); assert.equal(d.action, 'continue'); assert.equal(d.options.hold, false);
+d = by(list);
 
 assert.equal(L.signCheck(list, {}, {}).hint, 'Enter the new dose for insulin glargine.');
 assert.equal(L.signCheck(list, {}, { insulin_basal: '12' }).ready, true);                                   // metformin's box holds the table's 500
 assert.equal(L.signCheck(list, {}, { insulin_basal: '12', metformin: ' ' }).hint, 'Enter the new dose for metformin.');
 assert.equal(L.signCheck(list, { linagliptin: 'reduce' }, { insulin_basal: '12' }).hint, 'Enter the new dose for linagliptin.');
 assert.equal(L.signCheck(list, { linagliptin: 'reduce' }, { insulin_basal: '12', linagliptin: '2.5' }).ready, true);
-assert.equal(L.signCheck(L.decideMeds(meds, { egfr: 50 }), {}, { insulin_basal: '12' }).hint, 'Choose what to do with 3 medicines.');
+assert.equal(L.signCheck(L.decideMeds(meds, {}), {}, { insulin_basal: '12' }).hint, 'Choose what to do with 3 medicines.');
 
 const ward = [
   { id: 'okafor', bed: '9', rank: 1, signed: true, extra_checks: ['23:30', '02:30'] },

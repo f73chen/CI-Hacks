@@ -20,7 +20,7 @@ _LOOKUP = (
     ("dpp4", ("sitagliptin", "linagliptin", "saxagliptin")),
     ("sulfonylurea", ("gliclazide", "glimepiride", "glyburide", "tolbutamide", "chlorpropamide")),
     ("meglitinide", ("nateglinide", "repaglinide")),
-    ("glp1", ("liraglutide", "semaglutide")),
+    ("glp1", ("liraglutide", "semaglutide", "dulaglutide", "tirzepatide")),
     ("tzd", ("rosiglitazone", "pioglitazone")),
     ("acarbose", ("acarbose",)),
 )

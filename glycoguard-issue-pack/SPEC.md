@@ -33,7 +33,7 @@
 | Empagliflozin | Waiting | Both passages shown. Nothing preselected. "The chapters disagree. Your choice." | Continue suggested |
 | Linagliptin | Waiting | Hold suggested | Continue suggested |
 
-- The kidney rule for each drug comes from Chapter 13, Table 2 at her eGFR band (15 to 29).
+- The kidney rule for each drug comes from Chapter 13, Table 2 at her eGFR band (15 to 19). Every drug and band of the table is typed in. An SGLT2 inhibitor also shows Figure 1 (heart failure) and Table 1 (when it is held).
 - The stop rule comes from Chapter 16 and applies only after the doctor confirms it.
 - Long-acting insulin is never offered Hold (Chapter 16).
 - No insulin amount is ever suggested. Choosing "Change dose" opens a dose box for that medicine. It is empty unless the guideline table gives an amount (metformin: 500 mg a day), which is filled in and shown beside the box.
