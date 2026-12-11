@@ -206,6 +206,48 @@ class SharedStore(unittest.TestCase):
         except urllib.error.HTTPError as error:
             return {"status": error.code, **json.load(error)}
 
+    DOCTOR_STATE = {
+        "extract": {"patient": {"id": "gupta", "name": "Mrs. Gupta", "bed": "4", "age": 72, "summary": "made up"},
+                    "inputs": {"lab_glur": 4.3}},
+        "risk": {"probability": 0.0588, "tier": "high", "reasons": [{"label": "Admission glucose 4.3"}]},
+        "meds": [{"key": "insulin_basal", "drug": "Insulin glargine", "cls": "insulin_basal", "home_dose": "16 units once daily",
+                  "action": "reduce", "dose_unit": "units once daily", "dose_default": None},
+                 {"key": "metformin", "drug": "Metformin", "cls": "metformin", "home_dose": "500 mg twice daily",
+                  "action": "reduce", "dose_unit": "mg a day", "dose_default": "500"},
+                 {"key": "linagliptin", "drug": "Linagliptin", "cls": "dpp4", "home_dose": "5 mg once daily",
+                  "action": "continue", "dose_unit": "mg a day", "dose_default": None}],
+        "picked": {"linagliptin": "hold"}, "doses": {"insulin_basal": "12"},
+        "extraChecks": True, "protocolOn": True, "signedAt": None, "draft": False, "events": [], "clock": "19:40"}
+
+    def test_no_plan_reaches_the_nurse_before_the_doctor_signs(self):
+        self.call("/api/state", {"patch": self.DOCTOR_STATE})
+        self.assertEqual(self.call("/api/plans")["plans"], [])
+
+    def test_the_signed_plan_for_the_nurse_has_the_tier_and_never_the_number(self):
+        self.call("/api/state", {"patch": self.DOCTOR_STATE})
+        self.call("/api/state", {"patch": {"signedAt": "19:42", "clock": "19:45"}})
+        self.call("/api/event", {"patient": "gupta", "type": "call"})
+        self.call("/api/event", {"patient": "okafor", "type": "symptom", "detail": "shaky"})
+        seen = self.call("/api/plans")
+        (plan,) = seen["plans"]
+        self.assertEqual(plan["patient"], {"id": "gupta", "name": "Mrs. Gupta", "bed": "4", "age": 72})
+        self.assertEqual((plan["tier"], plan["signed"], plan["changes_pending"], plan["symptom_card"]),
+                         ("high", {"at": "19:42"}, False, True))
+        self.assertEqual(plan["testing"], {"extra_checks": ["23:30", "02:30"], "protocol_on": True})
+        self.assertEqual([(m["drug"], m["action"], m["new_dose"]) for m in plan["medicines"]],
+                         [("Insulin glargine", "reduce", "12 units once daily"), ("Metformin", "reduce", "500 mg a day"),
+                          ("Linagliptin", "hold", None)])
+        self.assertEqual([e["type"] for e in plan["events"]], ["call"])       # her events only
+        text = json.dumps(seen)
+        for hidden in ("probability", "0.0588", "reasons", "inputs", "lab_glur"):
+            self.assertNotIn(hidden, text)
+
+    def test_a_routine_patient_or_an_unticked_box_gets_no_extra_checks(self):
+        self.call("/api/state", {"patch": {**self.DOCTOR_STATE, "signedAt": "19:42", "extraChecks": False}})
+        self.assertEqual(self.call("/api/plans")["plans"][0]["testing"]["extra_checks"], [])
+        self.call("/api/state", {"patch": {"extraChecks": True, "risk": {"probability": 0.01, "tier": "routine"}}})
+        self.assertEqual(self.call("/api/plans")["plans"][0]["testing"]["extra_checks"], [])
+
     def test_an_event_from_one_screen_is_seen_by_another(self):
         self.assertEqual(self.call("/api/state"), {"version": 0, "state": {}})
         self.call("/api/state", {"patch": {"signedAt": "19:42", "clock": "19:45", "night": False, "events": []}})

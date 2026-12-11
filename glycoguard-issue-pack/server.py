@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 # library. A note with no saved reading goes to Cohere: run this file with the repo's .venv and
 # CO_API_KEY set in the same terminal.
 sys.path.insert(0, os.path.join(ROOT, os.pardir, "app", "doctor_backend"))
+import config  # noqa: E402
 import endpoints  # noqa: E402
 
 
@@ -144,6 +145,47 @@ def add_event(body):
         return _snapshot()
 
 
+def _signed_plan(state):
+    """The signed plan as the nurse and bedside screens may see it. None until the doctor signs.
+
+    Built from the doctor screen's state. It carries the tier and never the probability, the
+    reasons or the lab values: the risk number stays on the doctor view (docs/nurse-handoff.md).
+    """
+    if not state.get("signedAt") or not state.get("extract"):
+        return None
+    patient = state["extract"].get("patient", {})
+    tier = (state.get("risk") or {}).get("tier") or "routine"
+    picked, doses = state.get("picked") or {}, state.get("doses") or {}
+    medicines = []
+    for med in state.get("meds") or []:
+        action = picked.get(med["key"]) or med.get("action")
+        dose = str(doses.get(med["key"]) if doses.get(med["key"]) is not None else med.get("dose_default") or "").strip()
+        medicines.append({"key": med["key"], "drug": med["drug"], "cls": med["cls"], "home_dose": med.get("home_dose"),
+                          "action": action,
+                          "new_dose": f"{dose} {med.get('dose_unit', '')}".strip() if action == "reduce" and dose else None})
+    ordered = tier == "high" and state.get("extraChecks", True)
+    return {
+        "patient": {"id": patient.get("id"), "name": patient.get("name"), "bed": patient.get("bed"), "age": patient.get("age")},
+        "tier": tier,
+        "signed": {"at": state["signedAt"]},
+        "changes_pending": bool(state.get("draft")),
+        "medicines": medicines,
+        "testing": {"extra_checks": config.EXTRA_CHECK_TIMES[:config.MAX_EXTRA_CHECKS_PER_NIGHT] if ordered else [],
+                    "protocol_on": bool(state.get("protocolOn", True))},
+        "symptom_card": any(str(m["cls"]).startswith("insulin") or m["cls"] == "sulfonylurea" for m in medicines),
+        "events": [e for e in state.get("events", []) if e.get("patient") == patient.get("id")],
+    }
+
+
+def read_plans(body=None):
+    """-> {"version", "clock", "plans": [...]}: every signed plan, for a nurse or bedside screen.
+    One patient today (the note the doctor read); the shape is a list so more can follow."""
+    with _lock:
+        state, version = json.loads(json.dumps(_store["state"])), _store["version"]
+    plan = _signed_plan(state)
+    return {"version": version, "clock": state.get("clock", "19:40"), "plans": [plan] if plan else []}
+
+
 ROUTES = {"/api/extract": extract, "/api/predict": predict, "/api/decide": decide, "/api/explain": explain,
           "/api/state": patch_state, "/api/event": add_event}
 
@@ -155,6 +197,8 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == "/api/state":
             return self._json(read_state(), 200)
+        if self.path.split("?")[0] == "/api/plans":
+            return self._json(read_plans(), 200)
         return super().do_GET()
 
     def end_headers(self):
@@ -185,7 +229,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def log_message(self, format, *args):
-        if "/api/state" not in str(args[0] if args else ""):  # the once-a-second state check would flood the terminal
+        if "/api/state" not in str(args[0] if args else "") and "GET /api/plans" not in str(args[0] if args else ""):  # the once-a-second state check would flood the terminal
             super().log_message(format, *args)
 
 
