@@ -5,3 +5,4 @@ next-env.d.ts
 .venv/
 doctor_backend/.cache/
 doctor_backend/__pycache__/
+patient_backend/__pycache__/

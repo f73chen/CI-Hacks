@@ -2,11 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
-import { Assistant, Medications, Observations, PatientOverview, RiskSummary } from "./clinical";
+import { Medications, Observations, PatientOverview, RiskSummary } from "./clinical";
 import { useDemo } from "./demo-state";
-import { patient } from "../lib/fixture";
 
 export { Doctor } from "./doctor-plan";
+export { PatientView } from "./patient";
 
 export function Nurse() {
   const { addObservation } = useDemo();
@@ -47,15 +47,4 @@ export function Nurse() {
       <div className="stack"><RiskSummary audience="nurse" /><Medications /></div>
     </div>
   </>;
-}
-
-export function PatientView() {
-  return <div className="patient-layout stack">
-    <section className="case-banner"><div className="case-person"><div className="avatar">GG</div><div>
-      <h2>Hello, {patient.name}</h2><p>You’re in hospital because your heart is having trouble pumping blood. Your team is also keeping an eye on your blood sugar.</p>
-    </div></div></section>
-    <RiskSummary audience="patient" />
-    <Observations plain />
-    <Assistant role="patient" />
-  </div>;
 }
