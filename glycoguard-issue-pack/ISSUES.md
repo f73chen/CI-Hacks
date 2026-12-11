@@ -4,7 +4,7 @@ Nineteen issues for four people. Start with S0 together, then work in parallel. 
 
 | Issue | Owner | Labels |
 |---|---|---|
-| [S0] Agree the plan contract, add AGENTS.md, config and fixtures | Person 3 | phase-1,must,start-here |
+| [S0] Put the hand-off pack in the repository and agree the contract | Person 3 | phase-1,must,start-here |
 | [M1] Fix label leaks in the training script and rerun | Person 1 | model,must |
 | [M2] Export the bedside model and write predict() | Person 1 | model,phase-1,must |
 | [M3] Mrs. Gupta's model inputs and her number | Person 1 | model,phase-1,must |
@@ -14,10 +14,10 @@ Nineteen issues for four people. Start with S0 together, then work in parallel. 
 | [C2] Guideline index and cite() over the four Diabetes Canada guidelines | Person 2 | cohere,phase-1,must |
 | [C3] explain(): one cited sentence per decision, naming the part of the guideline | Person 2 | cohere,phase-1,must |
 | [C4] Guideline question box on the doctor view | Person 2 | cohere,stretch |
-| [D1] Rule table and decide_meds() ladder | Person 3 | doctor,phase-1,must |
+| [D1] Rule table and decide_meds() | Person 3 | doctor,phase-1,must |
 | [D2] build_plan() and the doctor screen | Person 3 | doctor,phase-1,must |
 | [D3] Sign-off, plan store and add_event() | Person 3 | doctor,phase-2,must |
-| [D4] Doctor screen shows overnight events and drafts a change | Person 3 | doctor,phase-3,stretch |
+| [D4] Doctor screen shows overnight events and asks for a review | Person 3 | doctor,phase-3,stretch |
 | [N1] rank_queue(): ranking, cut-off, cap and priorities | Person 4 | nurse,phase-2,must |
 | [N2] Nurse screen: worklist, add a check, change badges, "On my way" | Person 4 | nurse,phase-2,must |
 | [P1] Patient and family card: symptoms, call nurse, status | Person 4 | patient,phase-2,must |
@@ -26,28 +26,29 @@ Nineteen issues for four people. Start with S0 together, then work in parallel. 
 
 ---
 
-# [S0] Agree the plan contract, add AGENTS.md, config and fixtures
+# [S0] Put the hand-off pack in the repository and agree the contract
 
 Labels: `phase-1,must,start-here`
 
 Read `AGENTS.md` first. Owner: Person 3: doctor view.
 
 ## Context
-Three views are being built at once by four people and by coding agents. They only fit together if everyone builds to one plan object and one config file. This is the first 15 minutes, with all four people.
+Three views are being wired at once by four people and by coding agents. The hand-off pack already holds the finished mock-up, the exact logic, the sample data and the plan contract. This is the first 15 minutes, with all four people.
 
 ## Do
-- Add `AGENTS.md` and `CLAUDE.md` from the issue pack to the repository root.
-- Add `config.py` with every value in the AGENTS.md config table.
-- Add `fixtures/gupta_note.txt`: the admission note text from the challenge PDF (pages 5 to 7).
-- Add `fixtures/gupta_plan.json`: a hand-written plan in the contract's shape, with her four diabetes drugs (metformin hold, empagliflozin hold, insulin glargine reduce 8 to 13 units, linagliptin continue) and a placeholder probability.
-- Walk the team through the contract once. Record any field changes in AGENTS.md.
+- Unzip the hand-off pack into the repository root and commit it: `START_HERE.md`, `AGENTS.md`, `CLAUDE.md`, `SPEC.md`, `mockup/`, `fixtures/`, `server.py`, `rag/`, `tests/`, `issues/`.
+- Everyone runs `python server.py`, opens http://localhost:8000/ and walks the demo path in `START_HERE.md` once.
+- Run `node mockup/logic.test.js` and `python -m pytest tests/test_rag_offline.py`.
+- Add `config.py` with every value in the AGENTS.md config table and fill in the TEAM DECIDES values.
+- Walk the team through the plan contract in AGENTS.md and the shapes in `fixtures/extract.json` and `fixtures/risk.json`. Record any field change in AGENTS.md and in the fixture.
 
 ## Contract
-The JSON shape and function table in AGENTS.md.
+The JSON shapes in AGENTS.md and `fixtures/`, and the four endpoints in `server.py`.
 
 ## Done when
-- [ ] `AGENTS.md`, `CLAUDE.md`, `config.py`, `fixtures/gupta_note.txt` and `fixtures/gupta_plan.json` are on the main branch.
-- [ ] `fixtures/gupta_plan.json` loads as valid JSON and has every top-level key in the contract.
+- [ ] The pack is on the main branch and the mock-up runs for all four people.
+- [ ] Both test commands pass.
+- [ ] `config.py` exists with the team's values.
 - [ ] All four people have said yes to the contract in this issue.
 
 ## Not in scope
@@ -106,6 +107,8 @@ Labels: `model,phase-1,must`
 
 Read `AGENTS.md` first. Owner: Person 1: model and submission.
 
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
+
 ## Context
 The doctor view needs a risk for one patient from an admission note. The 26-input bedside model does this and runs on a laptop. It leaves out metformin, DPP-4, SGLT2 and steroids on purpose, so it cannot score those drug choices.
 
@@ -158,7 +161,7 @@ Input names match the bedside model's variable list.
 
 ## Done when
 - [ ] `fixtures/gupta_inputs.json` exists and `predict` runs on it.
-- [ ] Her probability and reasons are posted in this issue and copied into `fixtures/gupta_plan.json`.
+- [ ] Her probability and reasons are posted in this issue and copied into `fixtures/risk.json`.
 - [ ] The oxygen and urea rules are written down.
 
 ## Not in scope
@@ -248,6 +251,8 @@ Labels: `cohere,phase-1,must`
 
 Read `AGENTS.md` first. Owner: Person 2: Cohere.
 
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
+
 ## Context
 The mentor's rule: a clinician will not type 26 numbers or answer questions. The doctor pastes the note and Cohere reads it. In earlier tests this call took 12 to 31 seconds and sometimes looped for minutes.
 
@@ -256,6 +261,7 @@ The mentor's rule: a clinician will not type 26 numbers or answer questions. The
 - `inputs`: the bedside model's raw inputs with units normalised. A value that is not in the note is `None`. Never guess.
 - `home_meds`: one entry per home diabetes drug with `drug`, `cls` (from the AGENTS.md class list), `dose`, `frequency`. Ignore non-diabetes drugs.
 - `facts`: `egfr`, `aki`, `eating_less`, `acutely_ill`, `admission_glucose`, `diabetes_type`, and `missing` (names of inputs not found).
+- `facts.to_confirm`: for each judgement call a rule needs (start with irregular eating or renal failure for the Chapter 16 stop rule), the question and the exact lines from the note that bear on it, quoted word for word, with `answer` left `None` for the doctor.
 - Validate after the call: numbers inside plausible ranges, every `cls` in the allowed list. On a validation failure, retry once, then raise a clear error.
 - Cache results on disk keyed by a hash of the note. After `COHERE_TIMEOUT_SECONDS`, return the cached result if there is one.
 - Commit the cached result for `fixtures/gupta_note.txt` so the demo never waits.
@@ -295,7 +301,7 @@ Every decision on the doctor view must show which part of which guideline suppor
 - If your key does not have the default models, set `COHERE_EMBED_MODEL`, `COHERE_RERANK_MODEL` and `COHERE_CHAT_MODEL`.
 - Open `rag/index/chunks.json` and check the `section` labels read like real parts of the guideline (for example "Recommendations" or a named subsection). Fix `sections_from_html` in `rag/ingest.py` if the site's markup breaks them.
 - Try `python -m rag.cite "..."` with five queries that should match and five nonsense ones, then set `RAG_MIN_SCORE` so the nonsense ones return nothing.
-- Run `cite` on every rule's `search_text` from D1. List here any rule with no support in the four guidelines; the team then decides whether to add Appendix 7 and Appendix 8 as extra sources or show "no support found".
+- Rules carry their own stored quote (D1). Use `cite` to add the surrounding passage and section for each rule, and list here any rule whose quote the search cannot find again.
 - Commit `rag/index/` and the downloaded copies so the demo works offline.
 
 ## Contract
@@ -306,7 +312,7 @@ Every decision on the doctor view must show which part of which guideline suppor
 - [ ] `python -m rag.build_index` reports passages for all four guidelines.
 - [ ] A query about treating a low reading returns a passage from the hypoglycemia guideline with a sensible `section`.
 - [ ] A nonsense query returns an empty list.
-- [ ] The rules with no support in the four guidelines are listed in this issue.
+- [ ] Any rule whose stored quote the search cannot find is listed in this issue.
 
 ## Not in scope
 Wording explanations (C3).
@@ -348,7 +354,7 @@ The rule table says what to do. The doctor also needs one plain sentence saying 
 Deciding actions. Patient-facing wording.
 
 ## Depends on
-C2. D1 for real decisions (use `fixtures/gupta_plan.json` until then).
+C2. D1 for real decisions (use the sample data in `fixtures/` until then).
 
 ## Blocks
 D2.
@@ -388,32 +394,37 @@ Nothing.
 
 ---
 
-# [D1] Rule table and decide_meds() ladder
+# [D1] Rule table and decide_meds()
 
 Labels: `doctor,phase-1,must`
 
 Read `AGENTS.md` first. Owner: Person 3: doctor view.
 
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
+
 ## Context
-Medicine actions come from fixed rules, not from the model or the language model. For each home diabetes drug the code asks four questions in order and the first yes decides: unsafe now (hold); can cause lows and she will need less (reduce); readings staying high with no lows (increase, after admission only); otherwise continue.
+Medicine actions come from fixed rules stored with their exact guideline quote. The four guidelines have fewer hard rules than hoped: firm numbers cover kidney dose limits, treating a low, and how often to check. None says how much to cut insulin. Anything that needs judgement goes to the doctor with the passages shown.
 
 ## Do
-- Create `rules/table.py`: a list of rules, each with `cls`, `action`, `when` (a function of facts and tier), `short_reason`, `search_text` (for `cite`) and `restart_when`.
-- Fill it from Diabetes Canada Appendix 7 (kidney function bands: eGFR 45 to 59, 30 to 44, 15 to 29, under 15) and Appendix 8 (sick-day list). Read the actual table cells; do not copy thresholds from memory.
-- Cover at least: metformin, SGLT2 inhibitors, sulfonylureas, DPP-4 inhibitors (linagliptin needs no kidney change), basal insulin.
-- Write `decide_meds(home_meds, facts, tier)` in `rules/decide.py`. Rule order is the ladder order.
-- For `reduce` on insulin, compute `dose_range` from the home dose and `INSULIN_REDUCE_RANGE`, rounded to whole units (16 units gives 8 to 13).
-- Hard stop: never return `hold` for basal insulin when `diabetes_type` is 1.
-- The `increase` step only runs when facts include post-admission readings; at admission it never fires.
+- Create `rules/table.py`. Each rule has `id`, `cls`, `when`, `action`, `dose_limit`, `quote` (the exact words), `source` (chapter and table or recommendation number), and `needs_confirmation` (an id from `facts.to_confirm`, or `None`).
+- Kidney limits: type in Chapter 13, Table 2 for every drug class at every eGFR band. Cell values are a dose limit, "dose reduction", "avoid", or "do not initiate but can continue". Read the table; do not work from memory.
+- Chapter 16 rules: never suggest stopping long-acting insulin, and never stop insulin in type 1; mealtime insulin can be withheld or reduced if the patient is not eating regularly; non-insulin drugs stop with irregular eating or renal failure (this one has `needs_confirmation`).
+- Chapter 13, recommendation 14.2: stop sulfonylureas once mealtime insulin is used.
+- Write `decide_meds(home_meds, facts, tier)` in `rules/decide.py`. For each drug return every rule that fires, as `passages`.
+- If one firm rule fires, set `action` and `status: suggested`. If a firing rule needs a confirmation that is unanswered, set `status: waiting_for_confirmation` and no action. If firing rules point different ways, set `status: doctor_choice` and no action.
+- Compare the home daily dose with `dose_limit` in code (metformin 1,000 mg a day against a 500 mg limit gives reduce). Never compute or return an insulin amount.
+- Read Chapter 13, Table 1 (per-drug notes) for extra hold conditions and add any that are stated as rules.
 
 ## Contract
-Returns a list of medicines in the contract's shape, with `why` set to the rule's `short_reason` and `source` empty. C3 fills those.
+Returns the `medicines` list in the contract's shape. `why` is left for C3.
 
 ## Done when
-- [ ] On the Gupta fixture: metformin `hold`, empagliflozin `hold`, insulin glargine `reduce` with range 8 to 13 units, linagliptin `continue`.
-- [ ] A type 1 patient with poor kidney function never gets basal insulin `hold`.
-- [ ] A well patient with normal kidney function gets `continue` for every drug.
-- [ ] Each rule has a comment naming the appendix or chapter it came from.
+- [ ] Gupta fixture, confirmation unanswered: insulin glargine `reduce`, `suggested`, no amount, Hold not offered; metformin, empagliflozin and linagliptin `waiting_for_confirmation`.
+- [ ] Confirmation answered yes: metformin `hold`; linagliptin `hold`; empagliflozin `doctor_choice` with both passages.
+- [ ] Confirmation answered no: metformin `reduce` with limit 500 mg a day; empagliflozin `continue`; linagliptin `continue`.
+- [ ] No test output ever contains an insulin dose number.
+- [ ] A type 1 patient never gets `hold` for any insulin.
+- [ ] Every rule has a non-empty `quote` and `source`.
 
 ## Not in scope
 Guideline retrieval and wording (C2, C3).
@@ -432,6 +443,8 @@ Labels: `doctor,phase-1,must`
 
 Read `AGENTS.md` first. Owner: Person 3: doctor view.
 
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
+
 ## Context
 This is the screen the challenge is judged on. The mentor's rule: one or two steps, no training, no questions to answer.
 
@@ -439,17 +452,19 @@ This is the screen the challenge is judged on. The mentor's rule: one or two ste
 - Write `build_plan(note_text)`: `extract_note`, then `predict`, then `decide_meds`, then `explain` for each medicine; add `testing` (extra checks at `EXTRA_CHECK_TIMES`, capped, when tier is `high`; `protocol_on` true). Return an unsigned plan.
 - Step 1: a text box prefilled with Mrs. Gupta's note and one button.
 - Step 2, one page, top to bottom: an opening line saying what changed (kidneys worse, eating less, doses unchanged); her risk as a percentage with how many times the ward average; the two or three reasons; her risk with insulin continued and held, labelled as an association; inputs not found in the note.
-- Then the medicine table: drug and home dose, action, dose range, the sentence, and the guideline excerpt with its link.
+- One question card when `facts.to_confirm` is not empty: the question, the quoted lines from the note, and Yes or No. The non-insulin rows wait until it is answered.
+- Then one row per medicine: drug and home dose, each passage with its source, the status (suggested, your choice, waiting), and Hold, Reduce, Continue buttons. Hold is not offered for long-acting insulin. Reduce on insulin shows an empty dose box the doctor fills.
 - Then testing: the extra check times and the low-sugar protocol switch.
-- The doctor can change any action, pick a dose inside or outside the range, and remove a check. Then one Sign button.
+- The doctor can change any action and remove a check. Sign is enabled only when the question is answered, every medicine has a choice, and a reduced insulin has a dose typed in.
 - Show a loading state. If Cohere is slow, the cached Gupta result must appear within two seconds.
 
 ## Contract
-Reads and writes the plan object only. Build first against `fixtures/gupta_plan.json`, then swap in the real functions.
+Reads and writes the plan object only. Build first against the sample data in `fixtures/`, then swap in the real functions.
 
 ## Done when
 - [ ] From a pasted Gupta note to a signable plan in two clicks, with no typing required.
-- [ ] The screen shows a probability, at least two reasons, four medicine rows each with a source or "no guideline support found", and the testing section.
+- [ ] The screen shows a probability, at least two reasons, four medicine rows each with at least one sourced passage, and the testing section.
+- [ ] Empagliflozin shows both passages and no preselected action after the question is answered yes.
 - [ ] No new drug is ever suggested. No dose appears that the code did not compute or the doctor did not type.
 - [ ] The risk number appears nowhere outside this screen.
 
@@ -469,6 +484,8 @@ D3, X1.
 Labels: `doctor,phase-2,must`
 
 Read `AGENTS.md` first. Owner: Person 3: doctor view.
+
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
 
 ## Context
 Signing is what releases the plan to the nurse and patient views. A small shared store lets the three views see the same plans and events during the demo.
@@ -498,28 +515,32 @@ N1, N2, P1, D4.
 
 ---
 
-# [D4] Doctor screen shows overnight events and drafts a change
+# [D4] Doctor screen shows overnight events and asks for a review
 
 Labels: `doctor,phase-3,stretch`
 
 Read `AGENTS.md` first. Owner: Person 3: doctor view.
 
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
+
 ## Context
-Phase 3 closes the loop. What the nurse and family record overnight comes back to the doctor as a new draft, never as an automatic change.
+Phase 3 closes the loop. What the nurse and family record overnight comes back to the doctor as something to review, never as an automatic change. No guideline says "symptom X, so change drug Y": a symptom leads to a glucose check, and the reading triggers the rule.
 
 ## Do
-- On the doctor screen, list each patient's events since signing: symptoms, calls, readings, nurse-added checks.
-- When a reading of 3.9 or lower arrives, re-run `decide_meds` with the reading in facts and show a new draft marked "Needs your review". Diabetes Canada Chapter 16 says to change therapy after such a reading unless there is an obvious cause.
-- When a reading under 5.0 arrives with no low, show "Consider reducing insulin" with the range from config. This threshold is a placeholder from one hospital's protocol; label it so until a mentor confirms.
-- A draft changes nothing downstream until the doctor signs it.
+- On the doctor screen, list each patient's events since signing: symptoms, calls, readings, nurse-added checks, with who and when.
+- When a reading of 3.9 or lower arrives (Chapter 16's number), show "Needs your review" with the passage.
+- Chapter 16 does not call for a change if the low is easily explained, for example by a missed meal. Ask the doctor that question; code cannot judge it.
+- If the doctor says it was not easily explained, reopen the medicine rows as a new unsigned draft. Nothing downstream changes until it is signed.
+- Repeated or severe lows also trigger a review (Chapter 14, recommendation 2.2).
 
 ## Contract
 Reads `events`; produces a new unsigned plan version.
 
 ## Done when
-- [ ] Adding a reading of 3.6 to Mrs. Gupta produces a visible draft with a medicine review.
-- [ ] The nurse queue is unchanged until that draft is signed.
-- [ ] The events list shows who recorded each event and when.
+- [ ] Adding a reading of 3.6 to Mrs. Gupta shows the review card with the Chapter 16 passage.
+- [ ] Answering "easily explained" records the answer and leaves the plan signed.
+- [ ] Answering "not easily explained" produces an unsigned draft, and the nurse queue is unchanged until it is signed.
+- [ ] A symptom with no reading never produces a medicine suggestion.
 
 ## Not in scope
 Automatic order changes.
@@ -537,6 +558,8 @@ X1.
 Labels: `nurse,phase-2,must`
 
 Read `AGENTS.md` first. Owner: Person 4: nurse, patient, demo.
+
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
 
 ## Context
 The nurse worklist is ranked by risk. Extra checks go only to patients at or above a risk cut-off, with a cap per patient, so a quiet ward is not over-checked and a busy one is not silently under-checked.
@@ -577,6 +600,8 @@ Labels: `nurse,phase-2,must`
 
 Read `AGENTS.md` first. Owner: Person 4: nurse, patient, demo.
 
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
+
 ## Context
 Nurses see the patient far more than the doctor does. The screen is one list, readable at a glance, with nothing to configure.
 
@@ -585,7 +610,7 @@ Nurses see the patient far more than the doctor does. The screen is one list, re
 - "Add a check" on any patient writes a `nurse_flag` event. The added check shows "Added by nurse" with the time until someone removes it.
 - Every change since the nurse last looked carries a badge until she taps the row.
 - A call shows at the top with one button, "On my way", which writes an `ack` event.
-- Recording a reading writes a `reading` event. A reading under 4.0 shows the low-sugar protocol steps: 15 g of fast sugar, recheck in 15 minutes, repeat until above 4.0.
+- Recording a reading writes a `reading` event. A low reading shows the low-sugar protocol steps from Chapter 14, recommendations 8 to 12: 15 g of fast sugar, recheck in 15 minutes, repeat if still low; glucagon or IV dextrose if she cannot swallow.
 - If `overbooked` is set, show a banner with the two numbers and "tell the charge nurse".
 - Stretch: if a call has no `ack` after `ESCALATE_AFTER_MINUTES`, show it to every nurse.
 
@@ -615,13 +640,15 @@ Labels: `patient,phase-2,must`
 
 Read `AGENTS.md` first. Owner: Person 4: nurse, patient, demo.
 
+The finished screen and its exact logic are in `mockup/` (see `SPEC.md` and `START_HERE.md`). Match them; do not redesign.
+
 ## Context
 From the mentor: reading is not understanding. Many patients have poor eyesight, pain, low comfort with tablets, or cannot speak; family will often be the one pressing. The hospital already has a call bell, so the value here is what the card sends to the nurse.
 
 ## Do
 - Show the card only for a signed plan where the patient is on insulin or a sulfonylurea. Risk tier does not decide who gets it.
 - No risk number and no risk wording. A short line says how often sugar will be checked tonight, from the signed plan.
-- Six symptoms as large picture buttons with one or two words each: shaky, sweaty, heart pounding, very hungry, confused, hard to wake. Tapping one writes a `symptom` event. It does not call the nurse.
+- Six symptoms as large picture buttons with one or two words each, taken from Chapter 14 (2023), not the older sample sheet: shaky, sweaty, heart pounding, very hungry, confused, hard to wake. Tapping one writes a `symptom` event. It does not call the nurse.
 - One large "Call my nurse" button writes a `call` event. The screen says "Calling your nurse" until an `ack` event arrives, then "Your nurse is coming".
 - A fixed line: if she is hard to wake or cannot swallow, use the call bell or shout for help now.
 - A Listen button reads the card aloud using the browser's speech. Touch targets at least 44 px. Works one-handed on a tablet.

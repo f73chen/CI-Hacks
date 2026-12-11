@@ -1,0 +1,29 @@
+{
+  "framework": null,
+  "buildCommand": "",
+  "installCommand": "",
+  "outputDirectory": "glycoguard-issue-pack/mockup",
+  "functions": {
+    "api/*.py": {
+      "includeFiles": "{api/_shared.py,app/doctor_backend/**,models/bedside_model.json,glycoguard-issue-pack/server.py,glycoguard-issue-pack/fixtures/**,glycoguard-issue-pack/rag/**}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/extract",
+      "destination": "/api/gg_extract"
+    },
+    {
+      "source": "/api/predict",
+      "destination": "/api/gg_predict"
+    },
+    {
+      "source": "/api/decide",
+      "destination": "/api/gg_decide"
+    },
+    {
+      "source": "/api/explain",
+      "destination": "/api/gg_explain"
+    }
+  ]
+}

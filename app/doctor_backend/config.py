@@ -17,6 +17,7 @@ COHERE_TIMEOUT_SECONDS = 20          # Fall back to the saved result after this
 # the Dec 9 tests saw extraction take 12 to 31 s, so it gets a longer limit.
 COHERE_UNCACHED_TIMEOUT_SECONDS = 75
 REASONS_SHOWN = 3                    # issue M2: the three inputs that moved the score most
+ADMISSION_BED = "4"                  # A note names no bed. The admitted patient takes bed 4 of the sample ward
 
 # Not in the AGENTS.md table. What 0 and 1 mean for the model's `sex` input has not been
 # confirmed in HDN (issue M2 asks for it with the export). While this is None, predict() uses

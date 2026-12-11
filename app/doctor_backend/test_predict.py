@@ -99,6 +99,8 @@ class Plan(WithModel):
         self.assertEqual(set(plan["risk"]), RISK_KEYS)
         self.assertGreaterEqual(len(plan["risk"]["reasons"]), 2)
         self.assertIn("urea", plan["risk"]["imputed"])
+        question, = plan["facts"]["to_confirm"]
+        self.assertIsNone(question.pop("answer"))  # the plan carries the doctor's answer; nobody has answered
         self.assertEqual(plan["facts"], extract_note(GUPTA)["facts"])
         self.assertEqual(plan["signed"], {"by": None, "at": None})
 

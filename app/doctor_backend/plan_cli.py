@@ -11,7 +11,7 @@ import sys
 from extract import extract_note_with_meta
 from inputs import LABELS, UNITS
 from model import Unavailable
-from plan import patient_for, plan_from
+from plan import plan_from, plan_patient
 
 
 def emit(**event):
@@ -41,7 +41,7 @@ def main():
     if sys.argv[1] == "plan":
         emit(stage="risk")
         try:
-            emit(plan=plan_from(extraction, patient_for(note, extraction)))
+            emit(plan=plan_from(extraction, plan_patient(extraction, meta["about"])))
         except Unavailable as error:
             emit(error=str(error))
             return 0

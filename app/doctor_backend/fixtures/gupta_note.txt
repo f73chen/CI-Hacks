@@ -1,65 +1,26 @@
 Hospital Admission Note
+Patient: Mrs. Gupta. Age: 72 years. Admission diagnosis: Acute decompensated heart failure.
 
-Patient: Mrs. Gupta
-Age: 72 years
-Admission diagnosis: Acute decompensated heart failure
-
-History of Presenting Illness
+History of presenting illness
 Mrs. Gupta is a 72-year-old woman presenting with a 1-week history of progressive dyspnea, bilateral lower extremity edema, three-pillow orthopnea, and paroxysmal nocturnal dyspnea. She reports a 4 kg weight gain over the past 2 weeks. She denies chest pain, palpitations, fever, or infectious symptoms. Her oral intake has been reduced over the past 3 days, but she has continued taking all her usual medications.
 
-Past Medical History
-- Hypertension
-- Type 2 diabetes mellitus
-- Dyslipidemia
-- Chronic kidney disease
-- Bilateral knee osteoarthritis
+Past medical history
+Hypertension. Type 2 diabetes mellitus. Dyslipidemia. Chronic kidney disease. Bilateral knee osteoarthritis.
 
-Home Medications
-Ramipril: 10 mg PO daily
-Amlodipine: 5 mg PO daily
-Hydrochlorothiazide: 25 mg PO daily
-Metformin: 500 mg PO BID
-Insulin Glargine: 16 units SC daily
-Empagliflozin: 10 mg PO daily
-Linagliptin: 5 mg PO daily
-Atorvastatin: 40 mg PO nightly
-Acetaminophen: 1,000 mg PO TID PRN
-Vitamin D3: 25 µg PO daily
+Home medications
+Ramipril 10 mg PO daily. Amlodipine 5 mg PO daily. Hydrochlorothiazide 25 mg PO daily. Metformin 500 mg PO BID. Insulin glargine 16 units SC daily. Empagliflozin 10 mg PO daily. Linagliptin 5 mg PO daily. Atorvastatin 40 mg PO nightly. Acetaminophen 1,000 mg PO TID PRN. Vitamin D3 25 mcg PO daily.
 
-Allergies: No known drug allergies.
+Allergies: no known drug allergies.
+Social history: lives with her husband. Independent in activities of daily living. Occasionally uses a cane. No tobacco or alcohol use.
 
-Social history: Lives with her husband. Independent in activities of daily living. Occasionally uses a cane. No tobacco or alcohol use.
+Initial vital signs
+Blood pressure 158/86 mmHg. Heart rate 96 beats/min. Respiratory rate 24 breaths/min. Temperature 36.7 C. SpO2 89% on room air, 95% on 2 L/min oxygen. Weight 78.4 kg.
 
-Initial Vital Signs
-Blood pressure: 158/86 mmHg
-Heart rate: 96 beats/min
-Respiratory rate: 24 breaths/min
-Temperature: 36.7 °C
-SpO₂: 89% on room air
-SpO₂ on 2 L/min oxygen: 95%
-Weight: 78.4 kg
-
-Physical Examination
+Physical examination
 Alert and oriented, with mildly increased work of breathing. JVP elevated 6 cm above the sternal angle. Regular heart rhythm with an audible S3. Bilateral inspiratory crackles to the mid-lung fields. Abdomen soft and non-tender. Bilateral 2+ pitting edema to the knees.
 
-Initial Laboratory Results
-Hemoglobin: 108 g/L
-White blood cell count: 8.7 × 10⁹/L
-Platelet count: 248 × 10⁹/L
-Sodium: 134 mmol/L
-Potassium: 4.9 mmol/L
-Chloride: 102 mmol/L
-Bicarbonate: 21 mmol/L
-Creatinine: 234 µmol/L
-Estimated GFR: 19 mL/min/1.73 m²
-Random blood glucose: 4.3 mmol/L
-Magnesium: 0.78 mmol/L
-Calcium: 2.23 mmol/L
-Albumin: 35 g/L
-ALT: 28 U/L
-High-sensitivity troponin: 42 ng/L
-NT-proBNP: 4,850 ng/L
-Hemoglobin A1c: 0.067
+Initial laboratory results
+Hemoglobin 108 g/L. White blood cell count 8.7 x10^9/L. Platelet count 248 x10^9/L. Sodium 134 mmol/L. Potassium 4.9 mmol/L. Chloride 102 mmol/L. Bicarbonate 21 mmol/L. Creatinine 234 umol/L. Estimated GFR 19 mL/min/1.73 m2. Random blood glucose 4.3 mmol/L. Magnesium 0.78 mmol/L. Calcium 2.23 mmol/L. Albumin 35 g/L. ALT 28 U/L. High-sensitivity troponin 42 ng/L. NT-proBNP 4,850 ng/L. Hemoglobin A1c 0.067.
 
-Assessment and Plan
+Assessment and plan
 72-year-old woman presenting with acute decompensated heart failure and acute kidney injury on chronic kidney disease. She will be admitted to hospital and treated with furosemide 40 mg IV, supplemental oxygen, fluid and sodium restriction, daily weights, strict intake and output, and echocardiogram.

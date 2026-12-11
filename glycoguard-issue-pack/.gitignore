@@ -1,0 +1,5 @@
+# Built on each laptop with its own key: python -m rag.build_index
+rag/index/
+rag/explain_cache.json
+# Downloaded copies of the Diabetes Canada chapters. Their text is not ours to commit.
+docs/guidelines/

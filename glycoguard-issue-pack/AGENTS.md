@@ -15,9 +15,20 @@ A tool used when a patient with diabetes is admitted to hospital. It estimates t
 The demo case is Mrs. Gupta (see `fixtures/gupta_note.txt`). Phase 1 (doctor view) must work end to end
 before phase 2 (nurse logic) or phase 3 (connecting them). If time runs short, cut phase 3 first, then phase 2.
 
+## The mock-up is the target
+
+`mockup/` holds the three views, working, on sample data, and `mockup/logic.js` holds the exact decision logic.
+`SPEC.md` says the same in words. Build to them. Do not redesign the screens, rename fields, or change what
+`logic.js` returns. `START_HERE.md` gives the order for replacing sample data with real data.
+
 ## Rules that must never be broken
 
-- **The language model never chooses an action or a dose.** Actions come from the rule table in code. Doses are arithmetic in code on the home dose. Cohere extracts facts, retrieves passages and words explanations.
+- **The language model never chooses an action or a dose.** Actions come from the rule table in code. Cohere extracts facts, retrieves passages and words explanations.
+- **Every rule is stored with its exact guideline quote and source**, so a citation cannot drift from the rule.
+- **No insulin amount is ever suggested.** The four guidelines say a reduction may be needed but give no number, so the doctor types the dose.
+- **The doctor confirms judgement calls.** Where a rule depends on wording such as "irregular eating" or "renal failure", Cohere finds and quotes the line in the note, the doctor says whether it applies, and only then does code apply the rule.
+- **Where chapters disagree, show both passages and leave the choice to the doctor** (for example an SGLT2 inhibitor for heart failure against stopping non-insulin drugs while eating is irregular).
+- **Use each rule's own cut-off for a low.** Chapter 16: 3.9 or lower. Chapter 14: under 3.9. The model's label and the order sets: under 4.0.
 - **No citation, no suggestion.** If guideline search returns nothing for a rule, show "no guideline support found" and do not present the action as recommended.
 - **Only hold, reduce, continue or increase existing diabetes drugs.** Never suggest starting a new drug.
 - **Never suggest stopping basal insulin entirely in type 1 diabetes.**
@@ -46,12 +57,16 @@ Every view reads and writes one object, the plan. Do not rename fields without u
   },
   "facts": {
     "egfr": 19, "aki": true, "eating_less": true, "acutely_ill": true,
-    "admission_glucose": 4.3, "diabetes_type": 2, "missing": ["urea"]
+    "admission_glucose": 4.3, "diabetes_type": 2, "missing": ["urea"],
+    "to_confirm": [{"id": "ch16_stop_non_insulin", "question": "Does the stop rule for non-insulin drugs apply?",
+                    "note_quotes": ["Her oral intake has been reduced over the past 3 days"], "answer": null}]
   },
   "medicines": [{
     "drug": "Insulin glargine", "cls": "insulin_basal", "home_dose": "16 units daily",
-    "action": "hold | reduce | continue | increase",
-    "dose_range": {"low": 8, "high": 13, "unit": "units"},
+    "action": "hold | reduce | continue | null",
+    "status": "suggested | doctor_choice | waiting_for_confirmation",
+    "dose_limit": "at most 500 mg a day, or null",
+    "passages": [{"source": "Ch 13, Table 2", "quote": "exact words stored with the rule"}],
     "why": "one sentence",
     "source": {"title": "", "section": "", "url": "", "passage": ""},
     "restart_when": null,
@@ -93,7 +108,6 @@ Values marked TEAM DECIDES are placeholders. Change them in `config.py` only.
 | `EXTRA_CHECK_TIMES` | ["23:30", "02:30"] | Placeholder until the hour-of-first-low histogram (M5) |
 | `MINUTES_PER_CHECK` | 5 | TEAM DECIDES |
 | `SPARE_MINUTES_PER_NURSE` | 20 | TEAM DECIDES |
-| `INSULIN_REDUCE_RANGE` | (0.20, 0.50) | Placeholder. Needs a citable source or a mentor's answer |
 | `ESCALATE_AFTER_MINUTES` | 5 | TEAM DECIDES. Hospital policy in real life |
 | `COHERE_TIMEOUT_SECONDS` | 20 | Fall back to the cached result after this |
 
@@ -118,5 +132,5 @@ Values marked TEAM DECIDES are placeholders. Change them in `config.py` only.
 - On a general medicine ward, who sets how often a diabetic patient's glucose is checked?
 - Can a nurse add checks on her own judgement or under a protocol?
 - Does a symptom report need a new order, or does the low-sugar protocol cover a check right away?
-- Which rule does their hospital use for reducing basal insulin at admission?
+- Does "eating less for 3 days" count as irregular eating for the Chapter 16 stop rule?
 - Should "confused" and "hard to wake" interrupt the nurse like a call?

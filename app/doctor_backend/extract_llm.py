@@ -33,15 +33,17 @@ MEASURE = _obj(value=_or_null(NUMBER), unit=_or_null(TEXT), as_written=_or_null(
                corrected_later=FLAG, quote=QUOTE)
 NUMBER_ITEM = _obj(value=_or_null(NUMBER), quote=QUOTE)
 FACT = _obj(value=_or_null(FLAG), quote=QUOTE)
+PHRASE = _obj(value=_or_null(TEXT))
 MEDICINE = _obj(drug=TEXT, dose=_or_null(TEXT), frequency=_or_null(TEXT), diabetes_drug=FLAG,
                 cls=_or_null({"type": "string", "enum": list(CLASSES)}), quote=TEXT)
 SCHEMA = _obj(
+    name=PHRASE, admission_diagnosis=PHRASE,
     age=NUMBER_ITEM,
     sex=_obj(value=_or_null({"type": "string", "enum": list(SEXES)}), quote=QUOTE),
     diabetes_type=_obj(value=_or_null({"type": "integer"}), quote=QUOTE),
     egfr=NUMBER_ITEM,
     measurements=_obj(**{name: MEASURE for name in MEASURES}),
-    aki=FACT, eating_less=FACT, acutely_ill=FACT,
+    aki=FACT, eating_less=FACT, acutely_ill=FACT, heart_failure=FACT, usual_meds_continued=FACT,
     home_medications={"type": "array", "items": MEDICINE},
 )
 
@@ -57,8 +59,12 @@ SYSTEM = (
     "- vital_sbpsystolic is the first number of the blood pressure. vital_so2saturation is the first "
     "oxygen saturation the note records.\n"
     "- diabetes_type is 1 or 2. egfr is the estimated GFR. age is in years.\n"
-    "- aki (acute kidney injury), eating_less (eating or drinking less than usual) and acutely_ill "
-    "are true only when the note says so, false when it says the opposite, and null otherwise.\n"
+    "- name is the patient's name as the note writes it. admission_diagnosis is the admission "
+    "diagnosis in the note's own words, ten words at most. Copy both exactly, or give null.\n"
+    "- aki (acute kidney injury), eating_less (eating or drinking less than usual), acutely_ill, "
+    "heart_failure (heart failure now or in the history) and usual_meds_continued (the patient has "
+    "kept taking their usual medicines) are true only when the note says so, false when it says "
+    "the opposite, and null otherwise.\n"
     "- home_medications lists every medicine taken at home, with dose and frequency as written. "
     "diabetes_drug is true for a drug that lowers blood glucose, and cls is then its class. "
     "For any other drug cls is null.\n"

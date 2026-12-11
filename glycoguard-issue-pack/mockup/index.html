@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GlycoGuard mock-up</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{--ink:#14202B;--ink2:#2B3945;--muted:#4A5763;--line:#DDE3E8;--ground:#F2F5F7;--card:#FFFFFF;--teal:#0F5E6B;--tealbg:#E2F1F3;--warn:#8F3A0B;--warnbg:#FFF4EC;--blue:#1B4A94;--bluebg:#DCE8FA;--sand:#FFE3C2;--sandink:#6B3A0A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);font-family:'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);font-size:15px;line-height:1.45}
+button,input,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+h1{margin:0;font-size:30px;line-height:1.2}
+h2{margin:8px 0 0;font-size:20px}h2.flat{margin:0}
+p{margin:0}ul,ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 24px;background:var(--ink);color:#fff}
+.top b{font-size:17px}.top nav{display:flex;gap:6px;flex-wrap:wrap}
+.top nav a{color:#fff;text-decoration:none;padding:9px 14px;border-radius:8px;border:1px solid #5B6B79;font-weight:600;font-size:14px}
+.top nav a.on{background:#fff;color:var(--ink);border-color:#fff}
+.top .sp{flex:1}.top .ck{font-variant-numeric:tabular-nums;font-weight:700}
+.top button{background:#22313F;color:#fff;border:1px solid #5B6B79;border-radius:8px;padding:9px 14px;font-weight:600;font-size:14px}
+#app.one{max-width:1280px;margin:0 auto}#app.one.bedside{max-width:440px}
+#app.all{display:grid;grid-template-columns:minmax(560px,1.35fr) minmax(520px,1fr) 426px;align-items:start}
+@media (max-width:1700px){#app.all{grid-template-columns:1fr}}
+.view{padding:26px 28px 40px;display:flex;flex-direction:column;gap:16px;min-width:0}
+#app.all .view{border-right:1px solid var(--line)}
+.eyebrow{font-size:13px;font-weight:600;color:var(--teal);letter-spacing:.06em;text-transform:uppercase}
+.sub{color:var(--muted)}.muted{color:var(--muted);font-size:14px}.warn{color:var(--warn);font-weight:600}.dim{color:#D5DEE6;font-size:14px}
+.head{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.row.base{align-items:baseline}.row.between{justify-content:space-between}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card.flush{padding:0;overflow-x:auto}.card.center{justify-content:center}.card.ask{border:2px solid var(--warn)}
+.card.note{white-space:pre-line;font-size:14px;color:var(--ink2);max-height:260px;overflow:auto}
+.cap{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}.cap.warn{color:var(--warn)}.cap.light{color:#F2B58C}
+.lab{font-weight:600;font-size:14px}
+.headline{background:var(--ink);color:#fff;border-radius:10px;padding:16px 20px;font-size:19px;font-weight:600;line-height:1.35}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.cols.wide{grid-template-columns:minmax(0,3fr) minmax(280px,2fr)}
+@media (max-width:820px){.cols.wide{grid-template-columns:1fr}}
+.huge{font-size:48px;font-weight:700;line-height:1}.q{font-size:18px;font-weight:700;line-height:1.3}.q.small{font-size:18px}
+.rule{border-top:1px solid var(--line);padding-top:10px;font-size:14px;color:var(--ink2)}
+.quote{background:var(--ground);border-radius:8px;padding:10px 12px}
+.why summary{cursor:pointer;font-weight:600;color:var(--teal);min-height:44px;display:flex;align-items:center;gap:6px;list-style:none}
+.why summary::-webkit-details-marker{display:none}.why summary::before{content:"+";font-size:18px;width:14px}.why[open] summary::before{content:"\2212"}
+.why[open]{display:flex;flex-direction:column;gap:8px}.why ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.reasons{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}.status .warn{color:var(--warn)}
+.segs{display:flex;flex-wrap:wrap;gap:8px}
+.seg{flex:1 1 90px;min-height:44px;padding:6px 10px;border-radius:8px;border:2px solid var(--ink);background:#fff;font-weight:600}
+.seg.tall{min-height:48px;font-size:16px}.seg.on{background:var(--ink);color:#fff}
+.seg.hold{border-color:var(--warn);color:var(--warn)}.seg.hold.on{background:var(--warn);color:#fff}
+.seg.reduce{border-color:var(--blue);color:var(--blue)}.seg.reduce.on{background:var(--blue);color:#fff}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #8A98A5;background:#fff;font-weight:600;font-size:14px}
+.btn.primary{background:var(--teal);color:#fff;border:0;font-size:16px;font-weight:700}.btn.big{min-height:56px;font-size:19px;padding:0 22px}
+.btn:disabled{background:#8A98A5;color:#fff;cursor:not-allowed}.btn.sq{width:44px;padding:0;font-size:20px}
+textarea{width:100%;border:2px solid var(--ink);border-radius:8px;padding:12px;font-size:14px;line-height:1.5;resize:vertical}
+.num{width:84px;height:44px;border:2px solid var(--ink);border-radius:8px;padding:0 10px;font-size:17px;font-weight:600}
+.med{flex-direction:row;flex-wrap:wrap;gap:14px 28px;align-items:flex-start}
+.med-l{flex:3 1 380px;min-width:0;display:flex;flex-direction:column;gap:8px}.med-r{flex:2 1 300px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.med-name{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.med-name b{font-size:18px}
+.passage{display:flex;gap:10px;align-items:flex-start;color:var(--ink2)}
+.src{flex:none;font-size:12px;font-weight:700;color:var(--teal);background:var(--tealbg);border-radius:4px;padding:3px 8px;white-space:nowrap}
+.status{font-size:14px;font-weight:600;color:var(--ink2)}.status.warn{color:var(--warn)}
+.tick{display:flex;gap:12px;align-items:flex-start}.tick input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--teal);flex:none}
+.overnight{border:2px solid var(--warn);flex-direction:row;flex-wrap:wrap;gap:16px 28px}.half{flex:1 1 320px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.timeline{display:grid;grid-template-columns:56px 1fr;gap:6px 12px;font-variant-numeric:tabular-nums}
+.sample{font-size:13px;color:var(--sandink);background:#FFF1DC;border:1px solid #E7B877;border-radius:6px;padding:8px 12px}
+.clock{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
+.tiles{display:flex;flex-wrap:wrap;gap:14px}.tile{flex:1 1 200px;gap:4px;padding:14px 18px}.tile.grow{flex:2 1 320px;justify-content:center}
+.big-n{font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.banner{background:var(--warnbg);border:2px solid var(--warn);border-radius:10px;padding:14px 18px;font-size:16px}
+.protocol{background:var(--ink);color:#fff;border-radius:10px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 28px}
+.protocol>div{flex:1 1 280px;display:flex;flex-direction:column;gap:6px}.protocol ol{flex:2 1 340px;font-size:16px}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
+th,td{border-bottom:1px solid var(--line);padding:14px;text-align:left;vertical-align:top;font-weight:400}
+thead th{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;background:#F7F9FA}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+tr.calling th{box-shadow:inset 5px 0 0 var(--ink)}tr.raised th{box-shadow:inset 5px 0 0 #D98A3D}tr.calling{background:#F7F9FA}
+.who{display:flex;flex-direction:column;gap:3px}.who b{font-size:17px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#E8ECF0;color:#3B4853}
+.pill.high{background:var(--warn);color:#fff}.pill.call{background:var(--ink);color:#fff}.pill.symptom{background:var(--sand);color:var(--sandink)}.pill.info{background:var(--bluebg);color:var(--blue)}
+.time{font-size:17px;font-variant-numeric:tabular-nums}
+.flag{margin-top:6px;display:inline-block;font-size:13px;font-weight:700;padding:3px 8px;border-radius:6px;border:2px dashed var(--warn);color:var(--warn)}
+.do{display:flex;flex-direction:column;gap:8px}
+.phone{width:390px;min-height:844px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.35}
+.phone.empty{justify-content:center;text-align:center;color:var(--muted)}
+h1.ph{font-size:24px}
+.pillbtn{height:48px;border-radius:24px;border:2px solid var(--ink);font-size:17px;display:flex;align-items:center;gap:8px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tilebtn{height:80px;border-radius:12px;border:2px solid var(--ink);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:17px;font-weight:700}
+.tilebtn.on{background:var(--ink);color:#fff}
+.told{min-height:43px;color:var(--ink2)}
+.callbtn{height:72px;border-radius:16px;border:0;background:var(--warn);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px}
+.calling{min-height:72px;border-radius:16px;background:var(--ink);color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.calling .q{font-size:21px}.darkbtn{background:#22313F;color:#fff;border-color:#8A98A5;height:48px;font-size:15px}
+.urgent{font-size:15px;background:var(--warnbg);border-radius:10px;padding:10px 12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <b>GlycoGuard mock-up</b>
+  <nav id="tabs" aria-label="Views"></nav>
+  <span class="sp"></span>
+  <span>Demo clock <span class="ck" id="simclock"></span></span>
+  <button data-act="reset">Reset demo</button>
+</header>
+<main id="app"></main>
+<script src="fixtures.js"></script>
+<script src="logic.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

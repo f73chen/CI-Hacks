@@ -1,12 +1,14 @@
 """extract_note(note_text): admission note -> model inputs, home diabetes medicines and facts.
 
 Issue C1 in the issue pack. Returns {"inputs", "home_meds", "facts"} as in the pack's AGENTS.md.
+`facts.to_confirm` holds the one question the doctor must answer, with the note's own lines.
 
 A saved result is returned at once, so the demo never waits. Other notes go to Cohere
 (extract_llm.py), and everything it returns is checked here before it is used:
   * every value comes with a quote, and the quote must be in the note
   * the number must appear in its quote, and sit inside a plausible range
-  * units are converted in code (inputs.py); the drug class comes from a lookup (drugs.py)
+  * units are converted in code (inputs.py); the drug class, its rule key and the daily
+    total come from lookups and arithmetic (drugs.py)
 A failed check is retried once, then reported. Nothing is guessed: not in the note means None.
 
     python doctor_backend/extract.py                      # the Gupta note, from its saved result
@@ -28,7 +30,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from config import COHERE_TIMEOUT_SECONDS, COHERE_UNCACHED_TIMEOUT_SECONDS
-from drugs import CLASSES, drug_class
+from confirm import stop_rule_question
+from drugs import CLASSES, drug_class, drug_key, home_dose
 from inputs import AGE_RANGE, EGFR_RANGE, INPUT_NAMES, LABELS, MEASURES, SEXES, to_model_unit, unit_key
 from model import Unavailable
 
@@ -140,6 +143,16 @@ def _normalise(raw, note):
             quotes[name] = item["quote"].strip()
         return item["value"]
 
+    def phrase(name, longest):
+        """A short piece of the note, copied exactly: the patient's name, the admission diagnosis."""
+        value = raw[name]["value"]
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value.strip() or len(value) > longest or _squash(value) not in squashed:
+            flags.append(f"{name}: not copied from the note, so it is not used")
+            return None
+        return " ".join(value.split())
+
     inputs = {"age": number("age", raw["age"], *AGE_RANGE), "sex": choice("sex", SEXES)}
     for name, spec in MEASURES.items():
         inputs[name] = number(name, raw["measurements"][name], spec[2], spec[3], unit=True)
@@ -173,7 +186,13 @@ def _normalise(raw, note):
             problems.append(f"{drug}: dose \"{dose}\" is not in its quote")
             continue
         quotes[f"med:{drug}"] = med["quote"].strip()
-        home_meds.append({"drug": drug.strip(), "cls": cls, "dose": dose, "frequency": frequency})
+        key = drug_key(drug, cls)
+        same = sum(1 for other in home_meds if other["key"].split("#")[0] == key)
+        worded, daily_mg = home_dose(dose, frequency)
+        home_meds.append({"key": f"{key}#{same + 1}" if same else key, "drug": drug.strip(), "cls": cls,
+                          "home_dose": worded, **({} if daily_mg is None else {"daily_mg": daily_mg}),
+                          "dose": dose, "frequency": frequency})
+    home_meds.sort(key=lambda med: not med["cls"].startswith("insulin"))  # insulin first, then note order
 
     classes = {med["cls"] for med in home_meds}
     inputs["med_insulin"] = int(bool(classes & {"insulin_basal", "insulin_other"}))
@@ -181,13 +200,19 @@ def _normalise(raw, note):
     facts = {
         "egfr": number("egfr", raw["egfr"], *EGFR_RANGE),
         "aki": flag("aki"), "eating_less": flag("eating_less"), "acutely_ill": flag("acutely_ill"),
+        "heart_failure": flag("heart_failure"),
         "admission_glucose": inputs["lab_glur"],
         "diabetes_type": choice("diabetes_type", (1, 2)),
         "missing": [LABELS[name] for name in INPUT_NAMES if inputs[name] is None],
     }
+    # Not part of the contract's three blocks: what the patient line and the headline are built from.
+    about = {"name": phrase("name", 60), "admission_diagnosis": phrase("admission_diagnosis", 80),
+             "usual_meds_continued": flag("usual_meds_continued")}
     if problems:
         raise Invalid(problems)
-    return {"inputs": inputs, "home_meds": home_meds, "facts": facts}, {"quotes": quotes, "flags": flags}
+    facts["to_confirm"] = [stop_rule_question(facts, quotes, inputs["sex"])]
+    return ({"inputs": inputs, "home_meds": home_meds, "facts": facts},
+            {"quotes": quotes, "flags": flags, "about": about})
 
 
 def _saved(key):
@@ -242,7 +267,10 @@ def extract_note_with_meta(note_text, refresh=False, call=None, save_to=None, li
     saved = _saved(key)
     fallback = None
     if saved is None or refresh:
-        if call is None:
+        if call is None and os.environ.get("GROQ_API_KEY"):  # temporary stand-in, see extract_groq.py
+            from extract_groq import MODEL, ask_groq
+            call, model = ask_groq, MODEL
+        elif call is None:
             from extract_llm import MODEL, ask_cohere
             call, model = ask_cohere, MODEL
         else:
@@ -250,7 +278,10 @@ def extract_note_with_meta(note_text, refresh=False, call=None, save_to=None, li
         limit = limit or (COHERE_TIMEOUT_SECONDS if saved else COHERE_UNCACHED_TIMEOUT_SECONDS)
         try:
             result, details = _ask(note_text, limit, call)
-            saved = _save(save_to or CACHE, key, "cohere", model, result, details)
+            try:
+                _save(save_to or CACHE, key, "groq" if call.__name__ == "ask_groq" else "cohere", model, result, details)
+            except OSError:
+                pass  # a read-only disk, as on a hosted server: the reading is still good, just not kept
             return result, {"source": "live", "seconds": round(time.monotonic() - started, 2), **details}
         except Unavailable as error:
             if saved is None:

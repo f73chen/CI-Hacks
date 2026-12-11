@@ -11,30 +11,30 @@ import json
 import sys
 
 from config import EXTRA_CHECK_TIMES, MAX_EXTRA_CHECKS_PER_NIGHT
-from extract import GUPTA_NOTE, HERE, extract_note, note_key
+from extract import GUPTA_NOTE, HERE, extract_note_with_meta
 from model import Unavailable
 from predict import predict
+from summary import patient as patient_from
 
 GUPTA_PLAN = HERE / "fixtures" / "gupta_plan.json"
-# The note does not carry a name or a bed, and the contract's extract_note() does not return
-# them. Until the app has a patient list, the organizers' demo note is the one known patient.
-GUPTA = {"id": "gupta", "name": "Mrs. Gupta", "bed": "4"}
 
 
-def patient_for(note_text, extraction):
-    key = note_key(note_text)
-    known = GUPTA if key == note_key(GUPTA_NOTE.read_text(encoding="utf-8")) else {"id": key, "name": "Patient", "bed": None}
-    return {**known, "age": extraction["inputs"]["age"]}
+def plan_patient(extraction, about):
+    """The contract's four patient fields. The doctor's page adds a summary line; the plan does not carry it."""
+    patient = patient_from(extraction, about)
+    return {name: patient[name] for name in ("id", "name", "bed", "age")}
 
 
 def plan_from(extraction, patient):
     """What extract_note() returned, plus who the patient is -> an unsigned plan."""
     risk = predict(extraction["inputs"])
     extra = EXTRA_CHECK_TIMES[:MAX_EXTRA_CHECKS_PER_NIGHT] if risk["tier"] == "high" else []
+    facts = extraction["facts"]
     return {
         "patient": patient,
         "risk": risk,
-        "facts": extraction["facts"],
+        # In the plan each question carries the doctor's answer; nobody has answered yet.
+        "facts": {**facts, "to_confirm": [{**question, "answer": None} for question in facts["to_confirm"]]},
         "medicines": [],
         "testing": {"extra_checks": list(extra), "protocol_on": True},
         "signed": {"by": None, "at": None},
@@ -44,8 +44,8 @@ def plan_from(extraction, patient):
 
 def build_plan(note_text):
     """Admission note text -> unsigned plan."""
-    extraction = extract_note(note_text)
-    return plan_from(extraction, patient_for(note_text, extraction))
+    extraction, meta = extract_note_with_meta(note_text)
+    return plan_from(extraction, plan_patient(extraction, meta["about"]))
 
 
 if __name__ == "__main__":

@@ -37,10 +37,23 @@
   "aki": true,
   "eating_less": true,
   "acutely_ill": true,
+  "heart_failure": true,
   "admission_glucose": 4.3,
   "diabetes_type": 2,
   "missing": [
    "urea"
+  ],
+  "to_confirm": [
+   {
+    "id": "ch16_stop_non_insulin",
+    "question": "Does the stop rule for non-insulin drugs apply to her?",
+    "intro": "Chapter 16 says to stop them with irregular eating or renal failure. I can't judge that. From her note:",
+    "note_quotes": [
+     "\"Her oral intake has been reduced over the past 3 days\"",
+     "\"acute kidney injury on chronic kidney disease\" · eGFR 19"
+    ],
+    "answer": null
+   }
   ]
  },
  "medicines": [],

@@ -12,7 +12,8 @@ from unittest.mock import patch
 
 import extract
 import plan_cli
-from drugs import CLASSES, drug_class
+from confirm import STOP_RULE
+from drugs import CLASSES, drug_class, drug_key, home_dose
 from extract import Invalid, extract_note, extract_note_with_meta, normalise
 from inputs import INPUT_NAMES, MEASURES
 from model import FEATURES, INTERACTIONS, Unavailable
@@ -24,6 +25,8 @@ NOTE = ("Made-up note. Mr. Example is a 60-year-old man with type 2 diabetes. "
         "Glucose 180 mg/dL. Creatinine 90 µmol/L. Home: Gliclazide 80 mg BID. He is eating normally.")
 NOTHING = {"value": None, "unit": None, "as_written": None, "corrected_later": False, "quote": None}
 RAW = {
+    "name": {"value": "Mr. Example"},
+    "admission_diagnosis": {"value": None},
     "age": {"value": 60, "quote": "60-year-old man"},
     "sex": {"value": "male", "quote": "60-year-old man"},
     "diabetes_type": {"value": 2, "quote": "type 2 diabetes"},
@@ -36,6 +39,8 @@ RAW = {
     "aki": {"value": None, "quote": None},
     "eating_less": {"value": False, "quote": "He is eating normally"},
     "acutely_ill": {"value": None, "quote": None},
+    "heart_failure": {"value": None, "quote": None},
+    "usual_meds_continued": {"value": None, "quote": None},
     "home_medications": [{"drug": "Gliclazide", "dose": "80 mg", "frequency": "BID", "diabetes_drug": True,
                           "cls": "sulfonylurea", "quote": "Gliclazide 80 mg BID"}],
 }
@@ -69,10 +74,22 @@ class GuptaNote(unittest.TestCase):
             started = time.monotonic()
             result, meta = extract_note_with_meta(GUPTA)
             self.assertLess(time.monotonic() - started, 1)
-        self.assertEqual([m["cls"] for m in result["home_meds"]], ["metformin", "insulin_basal", "sglt2", "dpp4"])
+        self.assertEqual([m["cls"] for m in result["home_meds"]], ["insulin_basal", "metformin", "sglt2", "dpp4"])
+        self.assertEqual([m["key"] for m in result["home_meds"]],
+                         ["insulin_basal", "metformin", "empagliflozin", "linagliptin"])
+        self.assertEqual([(m["home_dose"], m.get("daily_mg")) for m in result["home_meds"]],
+                         [("16 units once daily", None), ("500 mg twice daily (1,000 mg a day)", 1000),
+                          ("10 mg once daily", 10), ("5 mg once daily", 5)])
         facts = result["facts"]
-        self.assertEqual((facts["egfr"], facts["aki"], facts["eating_less"], facts["acutely_ill"]),
-                         (19, True, True, True))
+        self.assertEqual((facts["egfr"], facts["aki"], facts["eating_less"], facts["acutely_ill"],
+                          facts["heart_failure"]), (19, True, True, True, True))
+        question, = facts["to_confirm"]
+        self.assertEqual((question["id"], question["question"]),
+                         (STOP_RULE, "Does the stop rule for non-insulin drugs apply to her?"))
+        self.assertEqual(question["note_quotes"], ['"Her oral intake has been reduced over the past 3 days"',
+                                                   '"acute kidney injury on chronic kidney disease" · eGFR 19'])
+        self.assertEqual(meta["about"], {"name": "Mrs. Gupta", "usual_meds_continued": True,
+                                         "admission_diagnosis": "Acute decompensated heart failure"})
         self.assertEqual((facts["admission_glucose"], facts["diabetes_type"]), (4.3, 2))
         self.assertIn("urea", facts["missing"])
         self.assertIsNone(result["inputs"]["lab_urea"])
@@ -103,12 +120,51 @@ class Checks(unittest.TestCase):
         self.assertAlmostEqual(result["inputs"]["lab_glur"], 9.991, places=3)
         self.assertEqual(result["facts"]["admission_glucose"], result["inputs"]["lab_glur"])
         self.assertIn("glucose: converted from 180 mg/dL", details["flags"])
-        self.assertEqual(result["home_meds"], [{"drug": "Gliclazide", "cls": "sulfonylurea", "dose": "80 mg",
-                                                "frequency": "BID"}])
+        self.assertEqual(result["home_meds"], [
+            {"key": "gliclazide", "drug": "Gliclazide", "cls": "sulfonylurea", "dose": "80 mg", "frequency": "BID",
+             "home_dose": "80 mg twice daily (160 mg a day)", "daily_mg": 160}])
         self.assertEqual((result["inputs"]["med_insulin"], result["inputs"]["med_sulfonylurea"]), (0, 1))
         self.assertEqual(result["facts"]["eating_less"], False)
         self.assertIsNone(result["facts"]["aki"])
         self.assertIn("urea", result["facts"]["missing"])
+        self.assertEqual(details["about"]["name"], "Mr. Example")
+
+    def test_the_question_quotes_only_what_the_note_says(self):
+        question, = normalise(RAW, NOTE)[0]["facts"]["to_confirm"]  # eating normally, no kidney line
+        self.assertEqual((question["question"], question["note_quotes"]),
+                         ("Does the stop rule for non-insulin drugs apply to him?", []))
+        self.assertTrue(question["intro"].endswith("His note has no line on either."))
+        note = NOTE + " Estimated GFR 41. She has barely eaten for a week."
+        raw = broken(egfr={"value": 41, "quote": "Estimated GFR 41"}, sex__value=None, sex__quote=None,
+                     eating_less={"value": True, "quote": "She has barely eaten for a week"})
+        question, = normalise(raw, note)[0]["facts"]["to_confirm"]
+        self.assertEqual(question["note_quotes"], ['"She has barely eaten for a week"', '"Estimated GFR 41"'])
+        self.assertTrue(question["question"].endswith("apply to them?"))
+        self.assertTrue(question["intro"].endswith("From their note:"))
+
+    def test_doses_are_worded_and_totalled_in_code(self):
+        self.assertEqual(home_dose("500 mg", "PO BID"), ("500 mg twice daily (1,000 mg a day)", 1000))
+        self.assertEqual(home_dose("1 g", "twice daily"), ("1 g twice daily (2,000 mg a day)", 2000))
+        self.assertEqual(home_dose("2.5 mg", "TID"), ("2.5 mg three times daily (7.5 mg a day)", 7.5))
+        self.assertEqual(home_dose("16 units", "SC daily"), ("16 units once daily", None))
+        self.assertEqual(home_dose("10 units", "BID"), ("10 units twice daily", None))  # no insulin total
+        for unsure in (("1 mg", "weekly"), ("500 mg", "TID PRN"), ("one tablet", "daily"), ("500 mg", None)):
+            self.assertEqual(home_dose(*unsure), (" ".join(filter(None, unsure)), None))
+        self.assertEqual(home_dose(None, None), ("dose not in the note", None))
+        self.assertEqual((drug_key("Insulin glargine", "insulin_basal"), drug_key("Jardiance (empagliflozin)", "sglt2"),
+                          drug_key("New Drug-X", "glp1")), ("insulin_basal", "empagliflozin", "new_drug_x"))
+
+    def test_two_of_one_drug_get_separate_keys_and_a_made_up_name_is_dropped(self):
+        note = NOTE + " Lantus 10 units daily. Insulin glargine 4 units nightly."
+        extra = [{"drug": drug, "dose": dose, "frequency": when, "diabetes_drug": True, "cls": "insulin_basal",
+                  "quote": f"{drug} {dose} {when}"}
+                 for drug, dose, when in (("Lantus", "10 units", "daily"), ("Insulin glargine", "4 units", "nightly"))]
+        raw = broken(home_medications=RAW["home_medications"] + extra, name__value="Mr. Invented",
+                     admission_diagnosis__value="x" * 81)
+        result, details = normalise(raw, note)
+        self.assertEqual([m["key"] for m in result["home_meds"]], ["insulin_basal", "insulin_basal#2", "gliclazide"])
+        self.assertEqual(details["about"], {"name": None, "admission_diagnosis": None, "usual_meds_continued": None})
+        self.assertEqual(sum("not copied from the note" in flag for flag in details["flags"]), 2)
 
     def test_deliberately_broken_answers_are_refused(self):
         self.assertIn("quote is not in the note", self.problems(broken(age__quote="61-year-old man")))
@@ -200,6 +256,37 @@ class AskingCohere(TempFolders):
         for bad in ("", "   ", None, "x" * (extract.MAX_NOTE_CHARS + 1)):
             with self.assertRaises(Unavailable):
                 extract_note_with_meta(bad)
+
+
+class AskingGroq(TempFolders):
+    """The temporary Groq stand-in. The HTTPS call is replaced: nothing leaves the machine."""
+
+    def answer(self, content, finish="stop"):
+        reply = io.BytesIO(json.dumps({"choices": [{"finish_reason": finish, "message": {"content": content}}]}).encode())
+        reply.__enter__, reply.__exit__ = lambda: reply, lambda *a: None
+        return reply
+
+    def test_groq_is_used_only_when_its_key_is_set_and_gets_the_same_checks(self):
+        sent = []
+
+        def urlopen(request, timeout):
+            sent.append((request.full_url, json.loads(request.data), request.get_header("Authorization")))
+            return self.answer(json.dumps(RAW))
+        with patch.dict(os.environ, {"GROQ_API_KEY": "made-up"}, clear=True), patch("urllib.request.urlopen", urlopen):
+            result, meta = extract_note_with_meta(NOTE)
+        self.assertEqual((meta["source"], result["home_meds"][0]["cls"]), ("live", "sulfonylurea"))
+        url, body, auth = sent[0]
+        self.assertTrue(url.startswith("https://api.groq.com/"))
+        self.assertEqual((auth, body["response_format"]["type"]), ("Bearer made-up", "json_object"))
+        self.assertIn(NOTE, body["messages"][1]["content"])
+
+    def test_a_bad_groq_answer_is_refused(self):
+        wrong = json.dumps(broken(age__value=61))
+        with patch.dict(os.environ, {"GROQ_API_KEY": "made-up"}, clear=True), \
+                patch("urllib.request.urlopen", lambda request, timeout: self.answer(wrong)), \
+                self.assertRaises(Unavailable) as caught:
+            extract_note_with_meta(NOTE)
+        self.assertIn("could not be read reliably", str(caught.exception))
 
 
 class CommandLine(unittest.TestCase):

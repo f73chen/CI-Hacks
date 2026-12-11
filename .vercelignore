@@ -1,0 +1,8 @@
+.venv
+app/node_modules
+app/.next
+docs
+stage1
+*.joblib
+glycoguard-issue-pack/docs
+glycoguard-issue-pack/rag/index

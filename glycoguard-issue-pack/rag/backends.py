@@ -22,10 +22,10 @@ class CohereBackend:
 
     def __init__(self):
         import cohere
-        key = os.getenv("COHERE_API_KEY") or os.getenv("CO_API_KEY")
+        key = (os.getenv("CO_API_KEY") or os.getenv("COHERE_API_KEY") or "").strip()  # the event's variable first
         if not key:
-            raise RuntimeError("Set COHERE_API_KEY before using the guideline search.")
-        self.co = cohere.ClientV2(api_key=key)
+            raise RuntimeError("Set CO_API_KEY before using the guideline search.")
+        self.co = cohere.ClientV2(api_key=key, timeout=20, max_retries=0)  # never hang the page; the caller falls back
 
     def embed(self, texts, kind):
         """kind is 'search_document' or 'search_query'."""

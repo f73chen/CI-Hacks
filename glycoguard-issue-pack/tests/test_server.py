@@ -1,0 +1,151 @@
+"""server.py, one check per wired step. No network: the Gupta note has a saved reading.
+
+    python -m unittest tests.test_server          (from this folder)
+"""
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+import server  # noqa: E402
+
+NOTE = (ROOT / "fixtures" / "gupta_note.txt").read_text(encoding="utf-8")
+SAMPLE = json.loads((ROOT / "fixtures" / "extract.json").read_text(encoding="utf-8"))
+
+
+def layout(value):
+    """Keys and types all the way down, without the values."""
+    if isinstance(value, dict):
+        return {key: layout(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [layout(item) for item in value]
+    return type(value).__name__
+
+
+class Step1Extract(unittest.TestCase):
+    def setUp(self):
+        patcher = patch.dict(os.environ, {}, clear=True)  # no key: nothing here may reach Cohere
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_gupta_note_gives_the_sample_shape(self):
+        out = server.extract({"note": NOTE})
+        self.assertEqual(layout(out), layout(SAMPLE))
+        self.assertEqual([list(part) for part in out.values() if isinstance(part, dict)],
+                         [list(part) for part in SAMPLE.values() if isinstance(part, dict)])
+
+    def test_gupta_note_gives_the_sample_values(self):
+        out = server.extract({"note": NOTE})
+        # The one line that differs on purpose: the summary uses the note's own admission diagnosis.
+        self.assertEqual(out["patient"].pop("summary"),
+                         "Acute decompensated heart failure. Acute kidney injury. Type 2 diabetes.")
+        want = json.loads(json.dumps(SAMPLE))
+        del want["patient"]["summary"]
+        self.assertEqual(out, want)
+
+    def test_the_two_quoted_lines_are_in_the_note(self):
+        question, = server.extract({"note": NOTE})["facts"]["to_confirm"]
+        self.assertEqual(question["id"], "ch16_stop_non_insulin")
+        self.assertEqual(len(question["note_quotes"]), 2)
+        for line in question["note_quotes"]:
+            self.assertIn(line.split('"')[1], NOTE)
+
+    def test_over_http_the_way_the_page_calls_it(self):
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        request = urllib.request.Request(f"http://127.0.0.1:{httpd.server_port}/api/extract",
+                                         data=json.dumps({"note": NOTE}).encode(),
+                                         headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            self.assertEqual(json.load(response)["patient"]["name"], "Mrs. Gupta")
+
+    def test_the_page_sends_the_same_note(self):
+        page = (ROOT / "mockup" / "fixtures.js").read_text(encoding="utf-8").replace("\\n", "\n")
+        self.assertIn(" ".join(NOTE.split()), " ".join(page.split()))
+        self.assertIn("LIVE: { extract: true, predict: true, decide: true, explain: true }",
+                      (ROOT / "mockup" / "api.js").read_text(encoding="utf-8"))
+
+
+class Step2Predict(unittest.TestCase):
+    def test_real_numbers_in_the_sample_shape(self):
+        risk = server.predict({"inputs": server.extract({"note": NOTE})["inputs"]})
+        sample = json.loads((ROOT / "fixtures" / "risk.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(risk), list(sample))
+        self.assertTrue(0 < risk["insulin_what_if"]["held"] < risk["insulin_what_if"]["continued"] < 1)
+        self.assertEqual(risk["probability"], risk["insulin_what_if"]["continued"])  # she is on insulin
+        self.assertEqual(risk["tier"], "high")
+        self.assertEqual(len(risk["reasons"]), 3)
+        self.assertTrue(all(reason["label"] for reason in risk["reasons"]))
+        self.assertIn("urea", risk["imputed"])
+
+
+class Step3Decide(unittest.TestCase):
+    def test_one_suggestion_each_with_her_own_evidence(self):
+        x = server.extract({"note": NOTE})
+        meds = server.decide({"home_meds": x["home_meds"], "facts": x["facts"]})
+        self.assertEqual([m["action"] for m in meds], ["reduce", "reduce", "continue", "continue"])
+        self.assertTrue(all(m["evidence"] and m["passages"] for m in meds))
+
+
+class Step4Explain(unittest.TestCase):
+    """Made-up guideline text and the offline stand-in for Cohere (RAG_FAKE)."""
+    TABLE_CELL = {"source": "Ch 13, Table 2", "text": "a cell", "section": "Table 2", "url": "https://example.org/t2"}
+    RULE = {"source": "Ch 16", "text": "the rule's own words", "search": "basal insulin should not be withheld in hospital"}
+
+    def setUp(self):
+        for patcher in (patch.dict(os.environ, {"RAG_FAKE": "1"}), patch.object(server, "_places", {})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def index(self, *texts):
+        try:
+            from rag.backends import FakeBackend
+            from rag.build_index import build
+        except ImportError:
+            self.skipTest("needs numpy: run with the repo's .venv")
+        folder = tempfile.mkdtemp()
+        build(chunks=[{"id": f"made-up-{i}", "doc": "made-up", "title": "Made-up chapter", "url": "https://example.org/ch",
+                       "section": section, "text": text} for i, (section, text) in enumerate(texts)],
+              backend=FakeBackend(), index_dir=folder)
+        patcher = patch.object(server, "INDEX_DIR", folder)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def explain(self, *passages):
+        return server.explain({"medicine": {"passages": list(passages)}, "facts": {}})
+
+    def test_before_the_index_is_built_nothing_changes(self):
+        with patch.object(server, "INDEX_DIR", "/no/such/folder"):
+            self.assertEqual(self.explain(self.TABLE_CELL, self.RULE), [self.TABLE_CELL, self.RULE])
+
+    def test_a_rule_gets_its_part_of_the_chapter_and_a_link(self):
+        self.index(("Insulin in hospital", "This made-up line says basal insulin should not be withheld in hospital."),
+                   ("Something else", "This made-up line is about discharge planning and follow-up visits."))
+        cell, rule = self.explain(self.TABLE_CELL, self.RULE)
+        self.assertEqual(cell, self.TABLE_CELL)  # a table cell keeps its own place
+        self.assertEqual((rule["section"], rule["url"]), ("Insulin in hospital", "https://example.org/ch"))
+        self.assertEqual((rule["source"], rule["text"]), (self.RULE["source"], self.RULE["text"]))
+
+    def test_nothing_found_says_no_support(self):
+        self.index(("Something else", "This made-up line is about discharge planning and follow-up visits."))
+        rule, = self.explain(self.RULE)
+        self.assertEqual((rule["section"], rule["url"]), (server.NO_SUPPORT, None))
+
+    def test_a_failed_search_leaves_the_passage_alone(self):
+        self.index(("Insulin in hospital", "This made-up line says basal insulin should not be withheld in hospital."))
+        with patch("rag.cite.cite", side_effect=RuntimeError("no key")), patch("sys.stderr"):
+            self.assertEqual(self.explain(self.RULE), [self.RULE])
+
+
+if __name__ == "__main__":
+    unittest.main()

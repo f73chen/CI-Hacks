@@ -1,0 +1,23 @@
+{
+ "probability": null,
+ "times_ward_average": null,
+ "tier": "high",
+ "reasons": [
+  {
+   "label": "Admission glucose 4.3, already close to low"
+  },
+  {
+   "label": "On insulin with creatinine 234"
+  },
+  {
+   "label": null
+  }
+ ],
+ "imputed": [
+  "urea"
+ ],
+ "insulin_what_if": {
+  "continued": null,
+  "held": null
+ }
+}
