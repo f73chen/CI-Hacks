@@ -4,7 +4,7 @@ Use Node.js 20.9+ and Python 3.10+. Use only the organizer’s Mrs. Gupta synthe
 
 ## Doctor view: one for the whole product
 
-`/doctor` now shows the doctor view served by [glycoguard-issue-pack/server.py](../glycoguard-issue-pack/server.py) (medicine suggestions, guideline sources, Sign), inside this app's shell. Start that server too: `cd glycoguard-issue-pack && python server.py` (port 8000). Set `NEXT_PUBLIC_DOCTOR_VIEW_URL` to its address if it runs elsewhere, or to `off` for the older note-and-risk screen described below. The nurse and patient views here do not yet read the plan signed there; `GET /api/plans` on that server is where they would ([docs/nurse-handoff.md](../docs/nurse-handoff.md)).
+`/doctor` now shows the doctor view served by [glycoguard-issue-pack/server.py](../glycoguard-issue-pack/server.py) (medicine suggestions, guideline sources, Sign), inside this app's shell. Start that server too: `cd glycoguard-issue-pack && python server.py` (port 8000). Set `NEXT_PUBLIC_DOCTOR_VIEW_URL` to its address if it runs elsewhere, or to `off` for the older note-and-risk screen described below. The nurse view here reads the plan signed there through `GET /api/plans`, and the patient view posts its reports to the same server (see "Nurse view: ward worklist" below and [docs/nurse-handoff.md](../docs/nurse-handoff.md)).
 
 ## Earlier doctor screen: plan flow (steps 1 and 2 of 4)
 
