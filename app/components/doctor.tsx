@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, ClipboardList, FileText, Pill } from "lucide-react";
-import { Observations, PatientOverview, RiskSummary } from "./clinical";
+
+import { Observations } from "./clinical";
 import { useDemo } from "./demo-state";
 import type { DoctorIntake, Medication, ReviewItem } from "../lib/contracts";
 
@@ -12,56 +12,66 @@ const stages = {
 };
 
 export function Doctor() {
-  const { data, setData, pending, analyze, error, mode, setMode, progress, stale, report, evidence } = useDemo();
-  const steps = Object.entries(stages);
-  const current = steps.findIndex(([key]) => key === progress);
-
-  return <>
-    <PatientOverview />
-    <form className="card doctor-intake" onSubmit={(event) => { event.preventDefault(); void analyze(); }}>
-      <div className="panel-heading"><h2 className="icon-heading"><ClipboardList size={20} /> Admission intake</h2>
-        <span className="pill">{mode === "demo" ? "Offline demo" : "Live analysis selected"}</span></div>
-      <fieldset className="stack form" disabled={pending}>
-        <label>Analysis mode<select value={mode} onChange={(e) => setMode(e.target.value === "live" ? "live" : "demo")}>
-          <option value="demo">Offline demo · illustrative score and scripted draft</option>
-          <option value="live">Live Stage 1 + Cohere · requires approved setup</option>
-        </select></label>
-        <IntakeFields data={data} change={setData} />
-        <div><button className="primary">{pending ? "Analysis in progress…" : "Analyze & review medications"} <ArrowRight size={17} /></button></div>
-      </fieldset>
-      {progress && <ol className="workflow-steps" aria-label="Analysis progress" aria-live="polite">
-        {steps.map(([key, label], index) => <li key={key} aria-current={key === progress ? "step" : undefined}
-          className={index < current || progress === "review" ? "complete" : key === progress ? "current" : ""}>
-          {index < current || progress === "review" ? "✓ " : ""}{label}{key === progress && error ? " · stopped" : ""}
-        </li>)}
-      </ol>}
-      {error && <p className="warning" role="alert">{error}</p>}
-      {progress === "review" && <a className="review-jump" href="#physician-review">Open physician review <ArrowRight size={16} /></a>}
-    </form>
-    <div className="clinical-grid doctor-results">
-      <div className="stack">
-        <RiskSummary audience="doctor" />
-        <Observations />
-      </div>
-      <div className="stack">
-        <section className="card">
-          <h2 className="icon-heading"><FileText size={19} /> Guideline evidence</h2>
-          <p className="muted">{evidence.length ? "Source-linked summaries of Diabetes Canada passages." : "Retrieved evidence will appear here after scoring."}</p>
-          {evidence.map((p) => <details key={p.id} className="evidence-row">
-            <summary id={p.id}>Ch. {p.chapter} · {p.section} <span>{p.id}</span></summary>
-            <p>{p.excerpt}</p><a href={p.url} target="_blank" rel="noreferrer">{p.title} ({p.update}) ↗</a>
-          </details>)}
-        </section>
-      </div>
+  const { data, setData, newIntake, pending, analyze, error, mode, setMode, progress, stale, report, evidence, result } = useDemo();
+  const renal = data.patient.labs.find((item) => item.name === "Creatinine");
+  return <div className="doctor-workspace">
+    <header className="doctor-header"><div>
+      <h1>{data.patient.name || "New patient"} <span>· {data.patient.age ?? "Age unknown"}{data.patient.age !== null && " years"}</span></h1>
+      <p>{data.patient.diagnosis || "Diagnosis unknown"} · {data.patient.history.filter(Boolean).join(" · ")}</p></div>
+      <strong>{result?.mode === "live" ? "Live Stage 1" : result ? "Offline demo" : mode === "live" ? "Live selected" : "Offline demo"}</strong>
+    </header>
+    <div className="doctor-measures">
+      <span>Admission glucose <strong>{data.glucose === null ? "Unknown" : `${data.glucose} mmol/L`}</strong></span>
+      <span>Creatinine <strong>{renal?.value ? `${renal.value} ${renal.unit}` : "Unknown"}</strong></span>
+      <span>Admission · {renal?.source ?? "source unavailable"}</span>
     </div>
+    <form className="doctor-controls" onSubmit={(event) => { event.preventDefault(); void analyze(); }}>
+      <fieldset disabled={pending}>
+        <label>Analysis mode <select value={mode} onChange={(e) => setMode(e.target.value === "live" ? "live" : "demo")}>
+          <option value="demo">Offline demo</option><option value="live">Live Stage 1 + Cohere</option>
+        </select></label>
+        <button className="primary">{pending ? "Analyzing…" : stale ? "Rerun analysis" : "Analyze & review medications"}</button>
+        <details className="doctor-intake"><summary>Patient intake · review / edit</summary>
+          <div className="stack form"><button type="button" className="secondary" onClick={newIntake}>Start a new fictional intake</button><IntakeFields data={data} change={setData} /></div>
+        </details>
+      </fieldset>
+      {pending && progress && <p role="status">{stages[progress]}…</p>}
+      {error && <p className="warning" role="alert">{error}</p>}
+    </form>
+    <section className="doctor-risk" aria-label="Hypoglycemia assessment">
+      <div><strong>Hypoglycemia · 72 hours</strong>
+        <div className="doctor-probability">{result ? `${(result.probability * 100).toLocaleString("en", { maximumFractionDigits: 4 })}%` : "Unavailable"}</div>
+        <p>Serum glucose below 4.0 mmol/L</p></div>
+      <div className="doctor-risk-details">
+        {result ? <><strong>{result.source}</strong>
+          {result.missingInputs.length > 0 && <p><strong>Missing / imputed:</strong> {result.missingInputs.join(", ")}</p>}
+          {result.assumptions?.length ? <details><summary>Model details</summary>{result.assumptions.map((line) => <p key={line}>{line}</p>)}</details> : null}
+        </> : <p>Run analysis to assess risk.</p>}
+        {stale && <p className="warning" role="status">Stale assessment · intake changed. Rerun analysis.</p>}
+      </div>
+    </section>
+    {!data.medicationWindowComplete && <p className="warning">Hospital medication administration for hours 0–8 is unconfirmed.</p>}
+    {result && data.patient.history.some((item) => /diabetes/i.test(item)) && <section className="doctor-secondary"><h2>Guideline rule</h2>
+      <p>Individualize bedside glucose monitoring for people with diabetes. Review the schedule in light of nutrition and care setting.</p>
+      <a href="https://www.diabetes.ca/for-professionals/full-guidelines/chapter-16" target="_blank" rel="noreferrer">Diabetes Canada · in-hospital management, recommendation 2 ↗</a>
+      <p>Clinician review required.</p>
+    </section>}
     {report && <MedicationReview key={JSON.stringify(report)} disabled={stale || pending} />}
-  </>;
+    <details className="doctor-secondary"><summary>Retrieved guideline context · {evidence.length} sources</summary>
+      {evidence.map((p) => <details key={p.id} className="evidence-row">
+        <summary id={p.id}>Ch. {p.chapter} · {p.section} <span>{p.id}</span></summary>
+        <p>{p.excerpt}</p><p>Review applicability to this patient.</p><a href={p.url} target="_blank" rel="noreferrer">{p.title} ({p.update}) ↗</a>
+      </details>)}
+    </details>
+    <details className="doctor-secondary"><summary>Glucose observations</summary><Observations /></details>
+  </div>;
 }
 
 function IntakeFields({ data, change }: { data: DoctorIntake; change: (value: DoctorIntake) => void }) {
   const { patient } = data;
   const updatePatient = (partial: Partial<DoctorIntake["patient"]>) => change({ ...data, patient: { ...patient, ...partial } });
   return <>
+    <label>Patient name<input maxLength={180} value={patient.name} onChange={(e) => updatePatient({ name: e.target.value })} /></label>
     <div className="form-row">
       <label>Age (years)<input type="number" min="0" max="130" value={patient.age ?? ""}
         onChange={(e) => updatePatient({ age: e.target.value === "" ? null : e.target.valueAsNumber })} /></label>
@@ -129,14 +139,12 @@ function MedicationReview({ disabled }: { disabled: boolean }) {
   if (!report) return null;
   const states = report.items.map((item) => decisions[item.medication.toLowerCase()]?.status ?? "pending");
   return <section className="card medication-review" id="physician-review">
-    <div className="panel-heading"><h2 className="icon-heading"><Pill size={20} /> Physician medication review</h2>
-      <span className="pill">{result?.mode === "demo" ? "Offline demo · scripted draft" : "Cohere draft · clinician review"}</span></div>
-    <p>{report.summary}</p>
-    <p className="muted">{report.interpretation}</p>
-    {report.considerations.map((line) => <p key={line}>{line}</p>)}
-    {report.missing.map((line) => <p className="warning" key={line}>{line}</p>)}
-    {report.monitoring.map((line) => <p key={line}>{line}</p>)}
-    <p><strong>Review decisions stay in this demo. No orders are issued.</strong></p>
+    <div className="panel-heading"><h2>Guideline-informed medication review</h2>
+      <span className="pill">{result?.mode === "demo" ? "Offline demo · scripted draft" : "Cohere + retrieved guidance · clinician review"}</span></div>
+    <details className="report-detail"><summary>Clinical context and monitoring</summary><p>{report.summary}</p><p>{report.interpretation}</p>{report.considerations.map((line) => <p key={line}>{line}</p>)}
+    {report.monitoring.map((line) => <p key={line}>{line}</p>)}</details>
+    {report.missing.filter((line) => !line.startsWith("Complete hospital medication")).map((line) => <p className="warning" key={line}>{line}</p>)}
+    <p>Clinician review required · no orders issued</p>
     {disabled && <p className="warning">Intake has changed. Rerun analysis before reviewing this draft.</p>}
     <p className="review-count" role="status">{(["pending", "accepted", "edited", "rejected"] as const).map((status) =>
       `${states.filter((state) => state === status).length} ${status}`).join(" · ")}</p>
@@ -161,9 +169,8 @@ function ReviewRow({ item, medications, disabled }: { item: ReviewItem; medicati
     </div>
     <div className="stack">
       <div className="panel-heading"><strong className="review-action">{item.action}</strong><span className="pill">{decision?.status ?? "pending"}</span></div>
-      <p>{item.rationale}</p>
-      <p className="muted">{item.uncertainty}</p>
-      {!!item.sources.length && <p className="muted">Evidence: {item.sources.map((id) => <a href={`#${id}`} key={id}>{id}</a>)}</p>}
+      <p>{item.rationale}</p><details><summary>Uncertainty</summary><p>{item.uncertainty}</p></details>
+      {!!item.sources.length && <EvidenceLinks ids={item.sources} />}
       {decision?.note && <p className="soft preserve">{decision.note}</p>}
       <div className="review-buttons">
         <button className="secondary" disabled={disabled} onClick={() => { saveDecision(key, { status: "accepted" }); setEditing(false); }}>Accept</button>
@@ -182,4 +189,13 @@ function ReviewRow({ item, medications, disabled }: { item: ReviewItem; medicati
       </form>}
     </div>
   </div>;
+}
+
+function EvidenceLinks({ ids }: { ids: string[] }) {
+  const { evidence } = useDemo();
+  return <details><summary>Evidence · {ids.join(", ")}</summary>
+    {evidence.filter((item) => ids.includes(item.id)).map((item) => <div key={item.id}>
+      <p>{item.excerpt}</p><a href={item.url} target="_blank" rel="noreferrer">{item.title} · {item.section} ↗</a>
+    </div>)}
+  </details>;
 }

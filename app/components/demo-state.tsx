@@ -45,6 +45,18 @@ function useDemoState() {
     setError("");
   }
 
+  function newIntake() {
+    loadDemo(true);
+    setData({
+      note: "", glucose: null, hospitalMedications: null, medicationWindowComplete: false,
+      patient: {
+        ...patient, name: "", age: null, sex: "", diagnosis: "", history: [], homeMedications: [],
+        labs: patient.labs.map((item) => ({ ...item, value: "", source: "Not documented" })),
+        vitals: patient.vitals.map((item) => ({ ...item, value: "", source: "Not documented" }))
+      }
+    });
+  }
+
   async function analyze() {
     if (activeRun.current) return;
     const run = new AbortController();
@@ -94,7 +106,7 @@ function useDemoState() {
 
   const stale = Boolean(assessment && JSON.stringify(assessment.inputs) !== JSON.stringify(data));
   return {
-    loaded, loadDemo, data, setData, observations,
+    loaded, loadDemo, newIntake, data, setData, observations,
     addObservation: (observation: ClinicalObservation) => setObservations((previous) => [observation, ...previous]),
     result: assessment?.result, stale, pending, error, analyze, chats, ask, progress, evidence, report, mode, setMode, decisions,
     saveDecision: (medication: string, decision: ReviewDecision) =>
