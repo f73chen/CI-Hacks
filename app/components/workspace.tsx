@@ -25,7 +25,7 @@ export function Workspace({ role }: { role: Role }) {
           {role === "admin" ? <Link href="/admin" className="nav-active" aria-current="page"><LayoutDashboard size={16} /> Admin</Link>
             : <Link href="/admin" className="back"><ArrowLeft size={16} /> Back to Admin <span>(demo)</span></Link>}
         </nav>
-        <span className="pill role"><span className="dot" />{roleName} view</span>
+        <span className="pill role">{roleName} view</span>
       </div>
     </header>
     <div className="wrap">
