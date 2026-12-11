@@ -1,0 +1,246 @@
+.shell {
+  min-height: 100vh;
+  color: var(--ink);
+  background: var(--page);
+}
+
+.header {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+
+.headerInner,
+.container {
+  width: min(1216px, calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.headerInner {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.brand {
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.navigation a:hover,
+.brand:hover {
+  text-decoration: underline;
+}
+
+.currentRole {
+  margin-left: auto;
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.notice {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--body);
+  font-size: 14px;
+}
+
+.admin {
+  max-width: 880px;
+  padding: 32px 0 48px;
+}
+
+.title {
+  margin-bottom: 24px;
+}
+
+.title h1 {
+  margin-top: 4px;
+  font-size: 28px;
+}
+
+.kicker {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.caseSection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: #fff;
+}
+
+.caseInfo h2,
+.workspaceSection h2 {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.caseInfo p {
+  margin-top: 4px;
+  color: var(--body);
+}
+
+.caseInfo .patient {
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.patient span {
+  color: var(--body);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.caseActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+.status {
+  color: var(--body);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.workspaceSection {
+  margin: 32px 0;
+}
+
+.workspaceSection h2 {
+  margin-bottom: 12px;
+}
+
+.roleList {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: #fff;
+  overflow: hidden;
+}
+
+.roleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 20px;
+  color: var(--ink);
+}
+
+.roleRow + .roleRow {
+  border-top: 1px solid var(--line);
+}
+
+.roleRow:hover {
+  background: var(--wash);
+}
+
+.roleRow:focus-visible {
+  position: relative;
+  outline-offset: -4px;
+}
+
+.roleDescription {
+  display: grid;
+  gap: 4px;
+}
+
+.roleDescription span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.openRole {
+  flex: none;
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.empty {
+  max-width: 560px;
+  margin-top: 32px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: #fff;
+}
+
+.empty h1 {
+  font-size: 24px;
+}
+
+.empty p {
+  margin: 8px 0 16px;
+  color: var(--body);
+}
+
+@media (max-width: 760px) {
+  .headerInner,
+  .container {
+    width: calc(100% - 32px);
+  }
+
+  .headerInner {
+    min-height: 60px;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 12px 0;
+  }
+
+  .navigation {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .navigation a {
+    min-height: 32px;
+  }
+
+  .currentRole {
+    font-size: 13px;
+  }
+
+  .admin {
+    padding-top: 24px;
+  }
+
+  .caseSection {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+  }
+
+  .caseActions {
+    justify-content: space-between;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .roleRow {
+    padding-inline: 16px;
+  }
+}
