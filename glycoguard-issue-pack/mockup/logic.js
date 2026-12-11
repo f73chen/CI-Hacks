@@ -286,7 +286,7 @@
       if (noteLines.length) {                             // Chapter 16 may apply: a judgement call, so it is shown, not applied
         out.passages.push(CH16_CHECK);
         out.evidence = out.evidence.concat(noteLines);
-        out.caution = 'Another guideline rule may conflict with this. See why.';
+        out.caution = 'Another guideline rule may conflict with this.';
       }
       if (!cell) return out;
       if (cell.effect === 'limit') {

@@ -15,7 +15,7 @@
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const clone = (x) => JSON.parse(JSON.stringify(x));
   const post = async (path, body) => {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(path.replace(/^\//, ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(path + ' answered ' + r.status);
     return r.json();
   };

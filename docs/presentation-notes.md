@@ -20,3 +20,10 @@ A golden test is a question with a known right answer, written down before the s
 - What we would measure: how often the right passage is in the top results, how often the suggested action matches, and how often a cited passage really supports the claim. Each case is run several times, because one passing run hides failures.
 - How we would use it: rerun the set whenever the chapters, the index, the prompt or the model changes, and before switching from Groq to Cohere. A drop blocks the change.
 - Do not say the system has been validated this way. Say it is the next step, and that the dose-table fallback and the doctor's signature are the safety net until then.
+
+## Doctor view: connecting to the medication ordering screen (say it; not built)
+
+- What a clinician told us: hospitals usually already have a medication ordering screen, where the admitting doctor reviews the home medicines and enters the hospital orders.
+- What exists today: our doctor view is a separate page. The doctor reads the suggestions, chooses hold, change dose or continue for each medicine, and signs. Nothing is ordered; the signed plan only feeds our nurse and patient views.
+- What we would build next: put the suggestions inside that ordering screen. Each home medicine's row would show the suggested action, the reason and the guideline source next to the order the doctor is about to place, so there is no second screen and no retyping.
+- Say plainly that this integration is future work. We have not connected to any hospital system, and the tool never places or changes an order by itself: the doctor still decides and signs.

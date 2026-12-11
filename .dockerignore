@@ -1,0 +1,13 @@
+.git
+.venv
+**/node_modules
+**/.next
+**/__pycache__
+.env
+.env.*
+.envrc
+docs/guidelines
+glycoguard-issue-pack/docs/guidelines
+glycoguard-issue-pack/rag/index
+glycoguard-issue-pack/rag/recommend_cache.json
+app/screenshots

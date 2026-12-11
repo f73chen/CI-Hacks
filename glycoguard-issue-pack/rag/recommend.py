@@ -151,7 +151,7 @@ def apply(base, answer, passages):
                                 for p in med.get("passages", []) if str(p.get("text", "")).startswith("No amount is given for insulin")]
         if med.get("action") and med["action"] != action:
             table = {"reduce": "decrease the dose", None: "nothing"}.get(med.get("action"), med.get("action"))
-            new["caution"] = f"Worth a second look: the dose table says {table}. Re-check her note (see Why)."
+            new["caution"] = f"Worth a second look: the dose table says {table}. Re-check her note."
         out.append(new)
     return out
 
