@@ -58,7 +58,8 @@
       }
     },
     async readNote() {
-      const text = (document.getElementById('note') || {}).value || Fixtures.noteText;
+      const text = ((document.getElementById('note') || {}).value || '').trim();
+      if (!text) return;                                    // nothing to read yet: choose a PDF or paste the note
       S.noteText = text;
       set({ loading: true });
       let extract;
@@ -96,7 +97,7 @@
       <div class="card"><label class="lab" for="note">Admission note</label>
         <div class="row"><label class="btn filebtn" for="pdf">Choose a PDF note</label><input id="pdf" type="file" class="hide" ${S.loading ? 'disabled' : ''}>
           <span class="muted">${esc(S.pdfNote || 'or paste the note below')}</span></div>
-        <textarea id="note" rows="16">${esc(S.noteText != null ? S.noteText : Fixtures.noteText)}</textarea>
+        <textarea id="note" rows="16" placeholder="The admission note appears here.">${esc(S.noteText || '')}</textarea>
         <div class="row"><button class="btn primary big" data-act="readNote" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Reading the note…' : 'Read note and build plan'}</button>
         <span class="muted">Reads the note, scores her risk, applies the rules and finds the guideline passages.</span></div></div>`;
 
@@ -137,7 +138,7 @@
         <h1>${esc(x.patient.name)}</h1>${x.patient.age ? `<p class="subhead">${esc(x.patient.age)} years</p>` : ''}</div>
         <div class="row">
           <button class="btn" data-act="toggleNote">${S.showNote ? 'Hide the note' : 'View the note'}</button></div></div>
-      ${S.showNote ? `<div class="card note">${esc(S.noteText != null ? S.noteText : Fixtures.noteText)}</div>` : ''}
+      ${S.showNote ? `<div class="card note">${esc(S.noteText || '')}</div>` : ''}
       <div class="card"><div class="riskgrid">
           <div><div class="cap">Risk of a low in the next 72 hours</div><span class="huge">${pct(r.probability, '[X.X]%')}</span></div>
           <div><div class="cap">Why</div><ul class="reasons">${r.reasons.map((z) => `<li>${esc(z.label || '[REASON FROM THE MODEL]')}</li>`).join('')}</ul></div>
