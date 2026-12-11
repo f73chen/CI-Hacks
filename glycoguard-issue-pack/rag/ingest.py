@@ -17,20 +17,21 @@ def _clean(s):
 
 
 def sections_from_html(html):
-    """Returns [(section label, text)], following the page's headings."""
+    """Returns [(section label, text, anchor)], following the page's headings. `anchor` is the id of the
+    nearest heading that has one, so a link can open the page at that section."""
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "nav", "header", "footer", "aside", "form", "noscript"]):
         tag.decompose()
     root = soup.find("main") or soup.find("article") or soup.body or soup
-    stack, out, cur = {}, [], []
+    stack, anchors, out, cur = {}, {}, [], []
 
     def label():
         return " > ".join(stack[k] for k in sorted(stack)) or "Introduction"
 
     def flush():
         if cur:
-            out.append((label(), " ".join(cur)))
+            out.append((label(), " ".join(cur), next((anchors[k] for k in sorted(anchors, reverse=True) if anchors[k]), None)))
             cur.clear()
 
     for el in root.find_all(["h1", "h2", "h3", "h4", "p", "li", "tr"]):
@@ -44,8 +45,10 @@ def sections_from_html(html):
             level = int(el.name[1])
             for k in [k for k in stack if k >= level]:
                 del stack[k]
+                anchors.pop(k, None)
             if level > 1:
                 stack[level] = text
+                anchors[level] = el.get("id")
             continue
         if el.name == "li" and el.parent is not None and el.parent.name == "ol":
             n = [x for x in el.parent.find_all("li", recursive=False)].index(el) + 1
@@ -112,7 +115,8 @@ def read_source(src, root="."):
 
 def chunk(src, sections):
     chunks = []
-    for label, text in sections:
+    for label, text, *more in sections:
+        anchor = more[0] if more else None
         if label.split(" > ")[-1].strip().lower().startswith(SKIP_SECTIONS):
             continue
         words = text.split()
@@ -122,7 +126,7 @@ def chunk(src, sections):
         for start in range(0, max(1, len(words) - OVERLAP), step):
             piece = " ".join(words[start:start + WORDS_PER_CHUNK])
             chunks.append({"id": f"{src['id']}-{len(chunks)}", "doc": src["id"], "title": src["title"],
-                           "url": src["url"], "section": label, "text": piece})
+                           "url": src["url"], "section": label, "text": piece, **({"anchor": anchor} if anchor else {})})
     return chunks
 
 
@@ -131,5 +135,10 @@ def load_all(root=".", sources=None):
     for src in sources or load_sources():
         got = chunk(src, read_source(src, root))
         print(f"{src['id']}: {len(got)} passages")
+        chunks.extend(got)
+    if sources is None:                      # Chapter 13's tables and figure are pictures on the page: add them as typed in
+        from .tables import table_chunks
+        got = table_chunks()
+        print(f"type-2 tables and figure: {len(got)} passages")
         chunks.extend(got)
     return chunks

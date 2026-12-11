@@ -17,7 +17,7 @@ Every drug and band of Chapter 13, Table 2 is typed in (TABLE2 below), the same 
 import json
 
 CH13 = "https://www.diabetes.ca/for-professionals/full-guidelines/chapter-13-2024-update"
-TABLE_2 = {"source": "Ch 13, Table 2", "section": "Table 2, kidney function and dose", "url": CH13}
+TABLE_2 = {"source": "Ch 13, Table 2", "section": "Table 2, kidney function and dose", "url": CH13 + "#tbl2"}  # the page's own anchors
 
 # Chapter 13 (2024 update), Table 2: the most each drug allows at each kidney level. Typed in on
 # Dec 11 from the table's picture, every drug and every band; the same data as mockup/logic.js
@@ -236,9 +236,9 @@ TABLE2 = json.loads(r"""
 """)
 
 # Chapter 13, Figure 1 and Table 1 are pictures too, read on Dec 11. Shown for an SGLT2 inhibitor, never applied by code.
-SGLT2_HF = {"source": "Ch 13, Figure 1", "section": "Figure 1, choosing glucose-lowering therapy", "url": CH13,
+SGLT2_HF = {"source": "Ch 13, Figure 1", "section": "Figure 1, choosing glucose-lowering therapy", "url": CH13 + "#fig1",
             "text": "With heart failure, the figure gives an SGLT2 inhibitor as the agent to use."}
-SGLT2_HOLD = {"source": "Ch 13, Table 1", "section": "Table 1, antihyperglycemic agents", "url": CH13,
+SGLT2_HOLD = {"source": "Ch 13, Table 1", "section": "Table 1, antihyperglycemic agents", "url": CH13 + "#tbl1",
               "text": "To prevent euglycemic DKA, SGLT2 inhibitors are held or not used if fasting, on a low-carbohydrate diet, at risk of volume depletion (diarrhea, sepsis), or before major surgery. Whether that applies to her is your call."}
 # Chapter 16 is text, so these two are looked up again by guideline search (`search`).
 CH16_CHECK = {"source": "Ch 16",
@@ -248,6 +248,11 @@ CH16_CHECK = {"source": "Ch 16",
                         "renal failure discontinue"}
 CH16_BASAL = {"source": "Ch 16", "text": "Long-acting insulin is never stopped, so Hold is not offered.",
               "search": "basal insulin should not be withheld in hospital"}
+CH16 = "https://www.diabetes.ca/for-professionals/full-guidelines/chapter-16"
+# Why no insulin amount is suggested. Its link opens the chapter at the sentence it restates.
+CH16_ADJUST = {"source": "Ch 16", "section": "Role of subcutaneous insulin",
+               "url": CH16 + "#st0065:~:text=Stable%20people%20can%20usually%20be%20maintained%20on%20their%20home%20insulin%20regimen",
+               "text": "No amount is given for insulin: the home regimen is kept, with adjustments for meals, activity, illness and other medicines. So you set the dose."}
 
 
 def band(egfr):
@@ -323,6 +328,7 @@ def _decide(med, cell, facts, note_lines):
     if str(med["cls"]).startswith("insulin"):
         out["options"]["hold"] = False       # never suggest stopping long-acting insulin
         out["passages"].append(_passage(CH16_BASAL))
+        out["passages"].append(_passage(CH16_ADJUST))
         out["needs_dose"] = True             # the guidelines give no amount, so the doctor types it
         if facts.get("admission_glucose") is not None:
             out["evidence"].append(f"Admission glucose {_number(facts['admission_glucose'])}")

@@ -23,13 +23,12 @@ before phase 2 (nurse logic) or phase 3 (connecting them). If time runs short, c
 
 ## Rules that must never be broken
 
-- **The language model never chooses an action or a dose.** Actions come from the rule table in code. Cohere extracts facts, retrieves passages and words explanations.
-- **Every rule is stored with its exact guideline quote and source**, so a citation cannot drift from the rule.
-- **No insulin amount is ever suggested.** The four guidelines say a reduction may be needed but give no number, so the doctor types the dose.
-- **The doctor confirms judgement calls.** Where a rule depends on wording such as "irregular eating" or "renal failure", Cohere finds and quotes the line in the note, the doctor says whether it applies, and only then does code apply the rule.
-- **Where chapters disagree, show both passages and leave the choice to the doctor** (for example an SGLT2 inhibitor for heart failure against stopping non-insulin drugs while eating is irregular).
+- **The AI suggests, with sources; the doctor decides.** For each medicine, guideline search retrieves the passages that bear on it and the language model suggests hold, reduce or continue from them, with one sentence why. Code checks the answer (`rag/recommend.py`): the suggestion must cite a retrieved passage, and a dose is kept only if a cited passage states that number. The doctor sees the cited passages and can change every choice.
+- **If the AI step cannot run** (no index, no key, a failed call), the typed-in dose table (Chapter 13, Table 2) gives the suggestion instead.
+- **No insulin amount is ever suggested, and Hold is never offered for an insulin.** The four guidelines say a reduction may be needed but give no number, so the doctor types the dose. Code enforces both, whatever the model answers.
+- **Where passages point in different directions, the AI is told to choose the more cautious action and say so.** When its suggestion differs from the dose table, the screen says what the table alone would say.
 - **Use each rule's own cut-off for a low.** Chapter 16: 3.9 or lower. Chapter 14: under 3.9. The model's label and the order sets: under 4.0.
-- **No citation, no suggestion.** If guideline search returns nothing for a rule, show "no guideline support found" and do not present the action as recommended.
+- **No citation, no suggestion.** If the AI cites none of the retrieved passages, show "No guideline support found" and preselect nothing.
 - **Only hold, reduce, continue or increase existing diabetes drugs.** Never suggest starting a new drug.
 - **Never suggest stopping basal insulin entirely in type 1 diabetes.**
 - **The doctor signs.** Nothing reaches the nurse or patient views until a plan is signed. Changes after admission are new drafts that need a new signature.

@@ -248,6 +248,7 @@
   var SGLT2_HOLD = { source: 'Ch 13, Table 1', text: 'To prevent euglycemic DKA, SGLT2 inhibitors are held or not used if fasting, on a low-carbohydrate diet, at risk of volume depletion (diarrhea, sepsis), or before major surgery. Whether that applies to her is your call.' };
   var CH16_CHECK = { source: 'Ch 16', text: 'Non-insulin drugs are stopped while eating is irregular or the kidneys are failing. Whether that applies to her is your call.' };
   var CH16_BASAL = { source: 'Ch 16', text: 'Long-acting insulin is never stopped, so Hold is not offered.' };
+  var CH16_ADJUST = { source: 'Ch 16', text: 'No amount is given for insulin: the home regimen is kept, with adjustments for meals, activity, illness and other medicines. So you set the dose.' };
   var CONFIRM_ID = 'ch16_stop_non_insulin';
 
   function isInsulin(cls) { return String(cls).indexOf('insulin') === 0; }
@@ -270,6 +271,7 @@
       if (isInsulin(m.cls)) {
         out.options.hold = false;                         // never suggest stopping long-acting insulin; never stop insulin in type 1
         out.passages.push(CH16_BASAL);
+        out.passages.push(CH16_ADJUST);
         out.needs_dose = true;                            // the guidelines give no amount, so the doctor types it
         if (facts.admission_glucose != null) out.evidence.push('Admission glucose ' + facts.admission_glucose);
         out.action = cell && cell.effect === 'reduce' ? 'reduce' : 'continue';
