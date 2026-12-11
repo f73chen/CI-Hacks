@@ -35,14 +35,66 @@ def extract(body):
     return endpoints.extract(body)
 
 
+MAX_PDF_PAGES = 4   # Cohere Parse takes 12 to 27 s a page, so a long PDF is cut short and the page says so
+
+
+def _parse_page(co, image):
+    res = co.parse(model=os.environ.get("COHERE_PARSE_MODEL", "parse-v5.0"), document={"type": "image_url", "image_url": image},
+                   output_format="markdown", request_options={"timeout_in_seconds": 60})
+    if res.finish_reason and str(res.finish_reason).upper().endswith("MAX_TOKENS"):
+        raise ValueError("the page was cut short")
+    return "\n".join(str(getattr(p.markdown, "content", "") or "") for p in res.pages).strip()
+
+
+def parse_pdf(body, parse_page=_parse_page):
+    """body: {"pages": [one image data URI per PDF page], "text": the PDF's own text layer, read by pdf.js in the page}.
+    Return {"text", "by"}: Cohere Parse reads the page images; if it cannot (no key, an error, an empty answer)
+    the PDF's own text is returned instead. Either way the doctor sees the text in the note box before it is used."""
+    pages, own = (body.get("pages") or [])[:MAX_PDF_PAGES], (body.get("text") or "").strip()
+    try:
+        import cohere
+        co = cohere.ClientV2(api_key=os.environ["CO_API_KEY"].strip(), timeout=60, max_retries=0)
+        text = "\n\n".join(parse_page(co, image) for image in pages).strip()
+        if not text:
+            raise ValueError("nothing was read from the pages")
+        return {"text": text, "by": "Cohere Parse"}
+    except Exception as e:  # a missing or refused key, a timeout, an empty page
+        print(f"Cohere Parse did not read the PDF ({type(e).__name__}); using the PDF's own text", file=sys.stderr)
+        if not own:
+            raise ValueError("Cohere Parse did not answer and this PDF has no text of its own (a scan?). Paste the note instead.")
+        return {"text": own, "by": "the PDF's own text (Cohere Parse did not answer)"}
+
+
 def predict(body):
     """body: {"inputs": {...}}. Return the risk block as in fixtures/risk.json."""
     return endpoints.predict(body)
 
 
 def decide(body):
-    """body: {"home_meds": [...], "facts": {...}, "answers": {...}}. Return the list mockup/logic.js decideMeds returns."""
-    return endpoints.decide(body)
+    """body: {"home_meds": [...], "facts": {...}}. Return one decision per medicine, in the shape of
+    mockup/logic.js decideMeds.
+
+    The suggestion is the AI's, made from the guideline passages the search finds and checked in
+    code (rag/recommend.py). If the index is not built, no model key is set, or the call fails,
+    the dose table's own suggestion is returned instead, so the screen always has something."""
+    base = endpoints.decide(body)
+    if not os.path.exists(os.path.join(INDEX_DIR, "chunks.json")):
+        return base
+    try:
+        import rules
+        from rag.recommend import recommend
+        return recommend(base, body["home_meds"], body["facts"], _search, rules.band(body["facts"].get("egfr")))
+    except Exception as error:
+        print(f"AI recommendation skipped ({type(error).__name__}: {str(error)[:120]}); using the dose table", file=sys.stderr)
+        return base
+
+
+def _search(query, k, where=None):
+    """Guideline passages for a query: Cohere Embed and Rerank, or word matching over an index built offline."""
+    from rag.backends import FakeBackend
+    from rag.cite import cite
+    offline = json.load(open(os.path.join(INDEX_DIR, "meta.json"), encoding="utf-8")).get("backend") == "fake"
+    return cite(query, k=k, index_dir=INDEX_DIR, backend=FakeBackend() if offline else None, where=where)
 
 
 def explain(body):
@@ -83,7 +135,7 @@ def _placed(passage):
         except Exception as error:  # no key, no network, a timeout: say so in the terminal, keep the screen as it was
             print(f"guideline search skipped: {type(error).__name__}", file=sys.stderr)
             return passage
-        _places[query] = (hits[0]["section"], hits[0]["url"]) if hits else (NO_SUPPORT, None)
+        _places[query] = (hits[0]["section"], hits[0].get("link") or hits[0]["url"]) if hits else (NO_SUPPORT, None)
     section, url = _places[query]
     return {**passage, "section": section, "url": url}
 
@@ -186,7 +238,7 @@ def read_plans(body=None):
     return {"version": version, "clock": state.get("clock", "19:40"), "plans": [plan] if plan else []}
 
 
-ROUTES = {"/api/extract": extract, "/api/predict": predict, "/api/decide": decide, "/api/explain": explain,
+ROUTES = {"/api/extract": extract, "/api/predict": predict, "/api/decide": decide, "/api/explain": explain, "/api/parse": parse_pdf,
           "/api/state": patch_state, "/api/event": add_event}
 
 

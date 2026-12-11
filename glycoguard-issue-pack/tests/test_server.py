@@ -91,11 +91,80 @@ class Step2Predict(unittest.TestCase):
 
 
 class Step3Decide(unittest.TestCase):
-    def test_one_suggestion_each_with_her_own_evidence(self):
+    def test_without_an_index_the_dose_table_answers(self):
         x = server.extract({"note": NOTE})
-        meds = server.decide({"home_meds": x["home_meds"], "facts": x["facts"]})
+        with patch.object(server, "INDEX_DIR", "/no/such/folder"):
+            meds = server.decide({"home_meds": x["home_meds"], "facts": x["facts"]})
         self.assertEqual([m["action"] for m in meds], ["reduce", "reduce", "continue", "continue"])
         self.assertTrue(all(m["evidence"] and m["passages"] for m in meds))
+
+
+class Step3Recommend(unittest.TestCase):
+    """The AI suggestion: made-up passages, a made-up model answer, and the checks code runs on it."""
+    MEDS = [{"key": "insulin_basal", "drug": "Insulin glargine", "cls": "insulin_basal", "home_dose": "16 units once daily"},
+            {"key": "metformin", "drug": "Metformin", "cls": "metformin", "home_dose": "500 mg twice daily", "daily_mg": 1000},
+            {"key": "linagliptin", "drug": "Linagliptin", "cls": "dpp4", "home_dose": "5 mg once daily", "daily_mg": 5}]
+    FACTS = {"egfr": 19, "eating_less": True, "to_confirm": []}
+
+    @staticmethod
+    def search(query, k, where=None):
+        table = where is not None and where({"drug": "metformin"})
+        drug = next((d for d in ("insulin", "metformin", "linagliptin") if where and where({"drug": d})), None)
+        if drug:
+            words = {"insulin": '"dose reduction may be needed".', "metformin": "at most 500 mg a day.", "linagliptin": "at most 5 mg a day."}[drug]
+            return [{"id": f"t-{drug}", "title": "Made up (Diabetes Canada, Chapter 13)", "section": "Table 2, kidney function and dose",
+                     "url": "https://example.org/13", "text": f"Table 2. {drug}. At eGFR 15 to 19: {words}", "passage": f"{drug}: {words}", "score": 1}]
+        return [{"id": "c-16", "title": "Made up (Diabetes Canada, Chapter 16)", "section": "Role of noninsulin agents",
+                 "url": "https://example.org/16", "text": "Contraindications in hospital include irregular eating and renal failure.",
+                 "passage": "Contraindications in hospital include irregular eating.", "score": 0.8}][:k]
+
+    def run_with(self, answer):
+        from rag.recommend import recommend
+        base = server.endpoints.decide({"home_meds": self.MEDS, "facts": self.FACTS})
+        asked = []
+        out = recommend(base, self.MEDS, self.FACTS, self.search, "15 to 19",
+                        ask=lambda system, user: (asked.append(user) or answer, "made-up-model"), cache_path=None)
+        return {m["key"]: m for m in out}, asked[0]
+
+    def test_a_cited_suggestion_is_shown_with_its_passages(self):
+        meds, prompt = self.run_with({"medicines": [
+            {"key": "metformin", "action": "reduce", "new_dose_mg_per_day": 500, "reason": "Her dose is above the most allowed at this kidney level.", "cites": ["t-metformin"]},
+            {"key": "linagliptin", "action": "hold", "new_dose_mg_per_day": None, "reason": "She is eating irregularly.", "cites": ["c-16"]},
+            {"key": "insulin_basal", "action": "reduce", "new_dose_mg_per_day": 10, "reason": "Kidney function is low.", "cites": ["t-insulin"]}]})
+        self.assertIn("[t-metformin]", prompt)
+        self.assertIn('"egfr": 19', prompt)
+        metformin = meds["metformin"]
+        self.assertEqual((metformin["action"], metformin["status"], metformin["dose_default"], metformin["by"]), ("reduce", "suggested", "500", "ai"))
+        self.assertEqual(metformin["status_text"], "AI suggests: change dose.")
+        self.assertEqual(metformin["passages"], [{"source": "Ch 13, Table 2", "text": "metformin: at most 500 mg a day.",
+                                                  "section": "Table 2, kidney function and dose", "url": "https://example.org/13"}])
+        self.assertEqual((meds["linagliptin"]["action"], meds["linagliptin"]["passages"][0]["source"]), ("hold", "Ch 16"))
+        self.assertEqual(meds["linagliptin"]["caution"], "Check this one: the kidney-dose table (Ch 13, Table 2) says continue.")   # the AI and the table differ
+        insulin = meds["insulin_basal"]
+        self.assertEqual((insulin["action"], insulin["dose_default"], insulin["status_text"]), ("reduce", None, "AI suggests: change dose. You set the dose."))
+        self.assertFalse(insulin["options"]["hold"])
+
+    def test_what_the_checks_refuse(self):
+        meds, _ = self.run_with({"medicines": [
+            {"key": "metformin", "action": "reduce", "new_dose_mg_per_day": 250, "reason": "x", "cites": ["t-metformin"]},   # 250 is in no passage
+            {"key": "linagliptin", "action": "hold", "reason": "x", "cites": ["t-metformin", "made-up-id"]},                 # cites nothing of its own
+            {"key": "insulin_basal", "action": "hold", "reason": "x", "cites": ["t-insulin"]}]})                             # never Hold for an insulin
+        self.assertEqual((meds["metformin"]["action"], meds["metformin"]["dose_default"]), ("reduce", None))
+        self.assertEqual(meds["metformin"]["status_text"], "AI suggests: change dose. You set the dose.")
+        for key in ("linagliptin", "insulin_basal"):
+            self.assertEqual((meds[key]["action"], meds[key]["status"], meds[key]["passages"]), (None, "doctor_choice", []))
+            self.assertIn("No guideline support found", meds[key]["status_text"])
+        meds, _ = self.run_with({"medicines": [{"key": "metformin", "action": "start sitagliptin", "cites": ["t-metformin"]}]})
+        self.assertTrue(all(m["action"] is None for m in meds.values()))        # an unknown action, or no answer for a medicine
+
+    def test_a_failed_model_call_falls_back_to_the_dose_table(self):
+        x = server.extract({"note": NOTE})
+        with tempfile.TemporaryDirectory() as folder:
+            open(os.path.join(folder, "chunks.json"), "w").write("[]")
+            with patch.object(server, "INDEX_DIR", folder), patch("rag.recommend.recommend", side_effect=RuntimeError("no key")):
+                meds = server.decide({"home_meds": x["home_meds"], "facts": x["facts"]})
+        self.assertEqual([m["action"] for m in meds], ["reduce", "reduce", "continue", "continue"])
+        self.assertTrue(all("by" not in m for m in meds))
 
 
 class Step4Explain(unittest.TestCase):
@@ -170,7 +239,8 @@ class Step4Explain(unittest.TestCase):
                    ("Something else", "This made-up line is about discharge planning and follow-up visits."))
         cell, rule = self.explain(self.TABLE_CELL, self.RULE)
         self.assertEqual(cell, self.TABLE_CELL)  # a table cell keeps its own place
-        self.assertEqual((rule["section"], rule["url"]), ("Insulin in hospital", "https://example.org/ch"))
+        self.assertEqual(rule["section"], "Insulin in hospital")
+        self.assertTrue(rule["url"].startswith("https://example.org/ch#:~:text=This%20made%2Dup%20line"), rule["url"])  # opens at the passage
         self.assertEqual((rule["source"], rule["text"]), (self.RULE["source"], self.RULE["text"]))
 
     def test_nothing_found_says_no_support(self):
@@ -276,6 +346,28 @@ class SharedStore(unittest.TestCase):
         self.call("/api/state", {"patch": {"dose": "12", "nurses": 2}})
         state = self.call("/api/state", {"patch": {"nurses": 3}})["state"]
         self.assertEqual((state["dose"], state["nurses"]), ("12", 3))
+
+
+class ParsePdf(unittest.TestCase):
+    """A PDF note: Cohere Parse reads the page pictures; the PDF's own text is the fallback."""
+
+    def test_cohere_parse_reads_each_page(self):
+        with patch.dict(os.environ, {"CO_API_KEY": "made-up"}):
+            out = server.parse_pdf({"pages": ["a", "b"], "text": "own"}, parse_page=lambda co, image: "page " + image)
+        self.assertEqual(out, {"text": "page a\n\npage b", "by": "Cohere Parse"})
+
+    def test_without_cohere_the_pdfs_own_text_is_used(self):
+        def fails(co, image):
+            raise RuntimeError("no answer")
+        with patch.dict(os.environ, {"CO_API_KEY": "made-up"}), patch("sys.stderr"):
+            out = server.parse_pdf({"pages": ["a"], "text": " own text "}, parse_page=fails)
+        self.assertEqual(out["text"], "own text")
+        self.assertIn("own text", out["by"])
+
+    def test_a_scan_with_no_answer_is_an_error_not_an_empty_note(self):
+        with patch.dict(os.environ, {"CO_API_KEY": "made-up"}), patch("sys.stderr"):
+            with self.assertRaises(ValueError):
+                server.parse_pdf({"pages": ["a"], "text": ""}, parse_page=lambda co, image: "")
 
 
 if __name__ == "__main__":

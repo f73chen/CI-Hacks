@@ -55,7 +55,7 @@ in server.py real, one at a time, in the order in START_HERE.md.
 Start with step 1 only. Tell me which files you will touch, make the change,
 show me how to run it, and stop. I will say when to go on to the next step.
 
-Rules that are never broken are in AGENTS.md. The two most important: the
-language model never chooses an action or a dose, and no insulin amount is ever
-suggested.
+Rules that are never broken are in AGENTS.md. The two most important: every AI
+suggestion cites a retrieved guideline passage that code has checked, and no
+insulin amount is ever suggested.
 ```
