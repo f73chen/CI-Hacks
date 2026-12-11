@@ -80,7 +80,7 @@ export const patientText: Record<PatientLanguage, PatientText> = {
     callBell: "कॉल बेल दबाएँ।",
     language: "भाषा",
     symptoms: "लक्षण",
-    more: "और",
+    more: "अधिक",
     selected: (count) => `${count} चुने गए`,
     speak: "बोलें",
     stop: "रोकें",
