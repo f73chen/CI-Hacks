@@ -15,16 +15,24 @@
   --warn: #8f3a0b;
   --warn-wash: #fff4ec;
   --warn-line: #e7b877;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --radius-control: 6px;
+  --radius-panel: 8px;
   font-family: var(--font-plex), "IBM Plex Sans", system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
 }
 
-body { min-width: 300px; font-size: 15px; line-height: 1.55; }
-button, a, input, textarea, summary { outline-offset: 4px; }
-:focus-visible { outline: 3px solid var(--teal); }
+body { min-width: 300px; font-size: 16px; line-height: 1.5; }
+button, a, input, textarea, select, summary { outline-offset: 3px; }
+:focus-visible { outline: 3px solid #006478; outline-offset: 3px; }
 button, summary { cursor: pointer; }
-button:disabled { cursor: default; opacity: .62; }
+button:disabled { cursor: not-allowed; opacity: .72; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: clamp(1.75rem, 4vw, 2.125rem); line-height: 1.15; font-weight: 700; }
 h2 { font-size: 1.25rem; font-weight: 700; }
@@ -34,13 +42,13 @@ small { font-size: .82em; }
 
 .wrap { width: min(1216px, calc(100% - 64px)); margin-inline: auto; }
 .topbar { background: #fff; border-bottom: 1px solid var(--line); }
-.topbar-inner { min-height: 69px; display: flex; align-items: center; gap: 36px; }
+.topbar-inner { min-height: 68px; display: flex; align-items: center; gap: 32px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.08rem; white-space: nowrap; }
 .brand-icon { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 10px; background: var(--teal); color: white; }
 .nav-active, .back { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; color: var(--teal); }
 .nav-active { padding: 7px 13px; background: var(--wash); border-radius: 8px; }
 .back:hover { text-decoration: underline; }
-.pill { display: inline-flex; align-items: center; gap: 7px; flex: none; background: var(--wash); color: var(--teal); border-radius: 20px; padding: 4px 10px; font-size: .75rem; font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 7px; flex: none; background: var(--wash); color: var(--teal); border-radius: var(--radius-control); padding: 4px 8px; font-size: .75rem; font-weight: 600; }
 .role { margin-left: auto; }
 .notice { display: flex; align-items: center; gap: 10px; margin-top: 22px; padding: 10px 14px; border: 1px solid var(--line); color: var(--muted); background: #fff; border-radius: 10px; font-size: .83rem; }
 .notice svg, .icon-heading svg { flex: none; }
@@ -48,13 +56,13 @@ small { font-size: .82em; }
 .eyebrow { color: var(--teal); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
 .page-title h1 { margin: 6px 0 9px; }
 .page-title p, .card p, .case-banner p { color: var(--muted); }
-.card { padding: 21px; background: #fff; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.card { padding: var(--space-5); background: #fff; border: 1px solid var(--line); border-radius: var(--radius-panel); min-width: 0; }
 .card > p, .form > p { margin-top: 7px; }
 .case-banner { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 24px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
 .case-banner h2, .patient-card h2 { font-size: 1.55rem; }
 .case-person, .case-controls { display: flex; align-items: center; gap: 14px; }
 .avatar { flex: none; display: grid; place-items: center; width: 53px; height: 53px; border-radius: 10px; background: var(--wash); color: var(--teal); font-weight: 700; }
-.primary, .secondary { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+.primary, .secondary { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; border-radius: var(--radius-control); font-weight: 600; }
 .primary { background: var(--teal); color: #fff; }
 .primary:hover:not(:disabled) { background: var(--teal-dark); }
 .secondary { background: #fff; border: 1px solid var(--edge); color: var(--ink); }
@@ -75,7 +83,7 @@ small { font-size: .82em; }
 .form { margin-top: 13px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 label { display: grid; gap: 5px; font-weight: 600; font-size: .86rem; min-width: 0; }
-input, textarea { border: 1px solid var(--edge); border-radius: 8px; padding: 9px 11px; min-width: 0; width: 100%; background: white; font-weight: 400; font-size: .93rem; }
+input, textarea { border: 1px solid var(--edge); border-radius: var(--radius-control); padding: 8px 12px; min-width: 0; width: 100%; background: white; color: var(--ink); font-weight: 400; font-size: 1rem; }
 textarea { resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--muted); }
 .icon-heading, .panel-heading { display: flex; align-items: center; gap: 8px; }
@@ -104,7 +112,7 @@ summary span { float: right; color: var(--muted); font-size: .8rem; font-weight:
 .reading p { font-size: .87rem; }
 .preserve { white-space: pre-wrap; overflow-wrap: anywhere; }
 .suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
-.suggestions button { border: 1px solid var(--line); border-radius: 18px; padding: 4px 9px; color: var(--teal); font-size: .79rem; }
+.suggestions button { border: 1px solid var(--line); border-radius: var(--radius-control); padding: 4px 8px; color: var(--teal); font-size: .79rem; }
 .suggestions button:hover:not(:disabled) { background: var(--wash); }
 .chat-log { display: grid; gap: 7px; max-height: 250px; overflow: auto; margin-top: 10px; }
 .message { padding: 8px 10px; border-radius: 7px; background: var(--page); font-size: .86rem; overflow-wrap: anywhere; }
@@ -129,7 +137,7 @@ footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: v
 .doctor-intake fieldset { min-width: 0; }
 .doctor-results, .medication-review { margin-top: 16px; }
 .doctor-intake :is(input, textarea, select) { max-width: 100%; }
-select { background: #fff; border: 1px solid var(--edge); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+select { min-height: 40px; background: #fff; color: var(--ink); border: 1px solid var(--edge); border-radius: var(--radius-control); padding: 8px 12px; min-width: 0; }
 .intake-group, .evidence-row { border-top: 1px solid var(--line); padding: 10px 0; }
 .intake-group:first-of-type, .evidence-row:first-of-type { margin-top: 8px; }
 .editable-grid, .med-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-top: 12px; }
@@ -212,8 +220,7 @@ select { background: #fff; border: 1px solid var(--edge); border-radius: 8px; pa
 .dv-go { min-width: 190px; height: 56px; padding: 0 22px; border-radius: 10px; background: var(--teal); color: #fff; font-size: 19px; font-weight: 700; }
 .dv-go:hover:not(:disabled) { background: var(--teal-dark); }
 .dv-go:disabled { background: var(--edge); opacity: 1; }
-.dv-late { animation: dv-late .2s 1.5s both; }
-@keyframes dv-late { from { opacity: 0; } }
+
 
 .dv-tier { padding: 4px 10px; border-radius: 999px; background: #e8ecf0; color: #3b4853; font-size: 13px; font-weight: 600; }
 .dv-tier.high { background: var(--warn); color: #fff; }
@@ -273,7 +280,7 @@ select { background: #fff; border: 1px solid var(--edge); border-radius: 8px; pa
 @keyframes spin { to { transform: rotate(360deg); } }
 .patient-choice { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
 .patient-choice legend { margin-bottom: 8px; font-weight: 650; font-size: 1.02rem; }
-.patient-send { position: sticky; bottom: 12px; width: 100%; min-height: 56px; border-radius: 12px; font-size: 1.1rem; box-shadow: 0 4px 14px #162a3126; }
+.patient-send { position: sticky; bottom: 12px; width: 100%; min-height: 56px; border-radius: var(--radius-panel); font-size: 1.1rem; }
 .patient-send:disabled { opacity: 1; background: var(--line); color: var(--muted); box-shadow: none; }
 .patient-admin { margin-top: 16px; }
 .patient-admin label { display: flex; align-items: center; gap: 8px; }

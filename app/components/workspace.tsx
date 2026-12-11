@@ -1,80 +1,92 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, ArrowLeft, ArrowRight, ClipboardPlus, HeartHandshake, LayoutDashboard, ShieldCheck, Stethoscope } from "lucide-react";
 import { useDemo } from "./demo-state";
 import { Doctor, Nurse, PatientView } from "./views";
 import { PatientReportsPanel } from "./patient";
-import { patient, productName } from "../lib/fixture";
 import type { Role } from "../lib/contracts";
+import styles from "./admin-shell.module.css";
 
 const roles = [
-  { name: "Doctor", path: "/doctor", icon: Stethoscope, detail: "Review the admission, run a trial assessment, and explore the clinical assistant." },
-  { name: "Nurse", path: "/nurse", icon: ClipboardPlus, detail: "Review the shared case and log glucose readings and bedside notes." },
-  { name: "Patient", path: "/patient", icon: HeartHandshake, detail: "Tell the nurse about low blood sugar symptoms, in English or Hindi." }
+  { name: "Doctor", path: "/doctor", purpose: "Admission and clinical review" },
+  { name: "Nurse", path: "/nurse", purpose: "Bedside monitoring" },
+  { name: "Patient", path: "/patient", purpose: "Symptom reporting" }
 ];
 
 export function Workspace({ role }: { role: Role }) {
   const { loaded, loadDemo } = useDemo();
   const roleName = role[0].toUpperCase() + role.slice(1);
 
-  return <div className="shell">
-    <header className="topbar">
-      <div className="wrap topbar-inner">
-        <div className="brand"><span className="brand-icon"><Activity size={21} /></span>{productName}</div>
-        <nav aria-label="Demo navigation">
-          {role === "admin" ? <Link href="/admin" className="nav-active" aria-current="page"><LayoutDashboard size={16} /> Admin</Link>
-            : <Link href="/admin" className="back"><ArrowLeft size={16} /> Back to Admin <span>(demo)</span></Link>}
+  return <div className={styles.shell}>
+    <header className={styles.header}>
+      <div className={styles.headerInner}>
+        <Link href="/admin" className={styles.brand}>GlycoGuard</Link>
+        <nav aria-label="Demo navigation" className={styles.navigation}>
+          <Link href="/admin" aria-current={role === "admin" ? "page" : undefined}>
+            {role === "admin" ? "Admin" : "Back to Admin"}
+          </Link>
         </nav>
-        <span className="pill role">{roleName} view</span>
+        <span className={styles.currentRole}>{roleName} view · demo</span>
       </div>
     </header>
-    <div className="wrap">
-      <aside className="notice"><ShieldCheck size={18} /><span><strong>Research prototype.</strong> Synthetic data only. Clinician review required. Demo roles simulate access.</span></aside>
+    <div className={styles.container}>
+      <aside className={styles.notice}><strong>Research prototype</strong> · Synthetic data only · Clinician review required</aside>
       <main>
         {role === "admin" ? <Admin /> : loaded ? <>
-          {role !== "doctor" && <div className="page-title">
+          {(role === "nurse" || role === "patient") && <div className="page-title">
             <div className="eyebrow">{role === "patient" ? "Your hospital stay" : "Inpatient diabetes · synthetic case"}</div>
             <h1>{role === "nurse" ? "Bedside monitoring" : "How are you feeling?"}</h1>
-            <p>{role === "nurse" ? "Review the case and record observations from this stay."
-              : "Tell your nurse about anything you feel now."}</p>
+            <p>{role === "nurse" ? "Review the case and record observations from this stay." : "Tell your nurse about anything you feel now."}</p>
           </div>}
           {role === "doctor" ? <Doctor /> : role === "nurse" ? <Nurse /> : <PatientView />}
-        </> : <section className="card empty"><h1>No case loaded</h1><p>Load the synthetic case to open the {role} workspace.</p><button className="primary" onClick={() => loadDemo(true)}>Load Mrs. Gupta’s case</button></section>}
+        </> : <section className={styles.empty}>
+          <h1>No case loaded</h1>
+          <p>Load the synthetic case to open the {role} view.</p>
+          <button className="primary" onClick={() => loadDemo(true)}>Load Mrs. Gupta’s case</button>
+        </section>}
       </main>
-      <footer><Activity size={15} /> {productName} <span>·</span> Inpatient diabetes demo</footer>
     </div>
   </div>;
 }
 
 function Admin() {
-  const { loaded, loadDemo } = useDemo();
-  return <>
-    <div className="page-title">
-      <div className="eyebrow">Inpatient diabetes · demo control</div>
-      <h1>Demo workspace</h1>
-      <p>Follow one admission through the doctor, nurse, and patient views.</p>
+  const { loaded, loadDemo, data } = useDemo();
+
+  return <div className={styles.admin}>
+    <div className={styles.title}>
+      <div>
+        <p className={styles.kicker}>Demo control</p>
+        <h1>Admin</h1>
+      </div>
     </div>
-    <section className="case-banner">
-      <div className="case-person"><div className="avatar">GG</div><div>
-        <span className="eyebrow">Organizer’s synthetic case</span>
-        <h2>{patient.name}</h2>
-        <p>{patient.age} years · {patient.diagnosis}</p>
-      </div></div>
-      <div className="case-controls">
-        <span className="pill" role="status">{loaded ? "Case loaded" : "Ready to load"}</span>
-        {loaded ? <button className="secondary" onClick={() => loadDemo(true)}>Reset demo</button>
-          : <button className="primary" onClick={() => loadDemo(true)}>Load demo case</button>}
+
+    <section className={styles.caseSection} aria-labelledby="case-heading">
+      <div className={styles.caseInfo}>
+        <h2 id="case-heading">Current case</h2>
+        {loaded ? <>
+          <p className={styles.patient}>{data.patient.name || "Name unknown"} <span>· {data.patient.age === null ? "Age unknown" : `${data.patient.age} years`}</span></p>
+          <p>{data.patient.diagnosis || "Diagnosis unknown"}</p>
+        </> : <p>No case loaded</p>}
+      </div>
+      <div className={styles.caseActions}>
+        <span className={styles.status} role="status">{loaded ? "Demo case loaded" : "No active case"}</span>
+        <button className={loaded ? "secondary" : "primary"} onClick={() => loadDemo(true)}>
+          {loaded ? "Reset demo" : "Load demo case"}
+        </button>
       </div>
     </section>
-    <h2 className="section-title">Choose a view</h2>
-    <div className="role-grid">{roles.map(({ name, path, icon: Icon, detail }) =>
-      <Link className="card role-card" href={path} key={name} onClick={() => { if (!loaded) loadDemo(true); }}>
-        <span className="tile-icon"><Icon size={23} /></span>
-        <h3>{name}</h3><p>{detail}</p>
-        <span className="role-action">View as {name} <ArrowRight size={17} /></span>
-      </Link>
-    )}</div>
+
+    <section className={styles.workspaceSection} aria-labelledby="workspaces-heading">
+      <h2 id="workspaces-heading">Workspaces</h2>
+      <div className={styles.roleList}>
+        {roles.map(({ name, path, purpose }) => <Link href={path} className={styles.roleRow} key={name}
+          onClick={() => { if (!loaded) loadDemo(true); }}>
+          <span className={styles.roleDescription}><strong>{name}</strong><span>{purpose}</span></span>
+          <span className={styles.openRole}>Open <span aria-hidden="true">→</span></span>
+        </Link>)}
+      </div>
+    </section>
+
     <PatientReportsPanel />
-  </>;
+  </div>;
 }
