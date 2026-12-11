@@ -1,0 +1,108 @@
+/*
+  Shared clinical panels (components/clinical.tsx).
+  Uses the palette, spacing and radius tokens from app/globals.css, on a 4px grid.
+  Panels keep the global .card surface so they sit flush with the other cards on a page.
+  Selectors that style text inside a panel start with .panel, so they win over
+  the global ".card p" and ".card > p" rules without !important.
+*/
+
+/* Panel frame */
+.panel { display: flex; flex-direction: column; gap: var(--space-3); }
+.headRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.heading { display: flex; align-items: center; gap: var(--space-2); font-size: 1.125rem; line-height: 1.3; color: var(--ink); }
+.heading svg, .summaryTitle svg { flex: none; margin: 0; color: var(--teal); }
+.summaryTitle .chevron { color: var(--muted); }
+.label { color: var(--muted); font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.panel .lede { margin: 0; color: var(--muted); font-size: .875rem; }
+.panel .note { margin: 0; color: var(--muted); font-size: .875rem; }
+.panel .source { margin: 0; color: var(--muted); font-size: .8125rem; }
+
+/* Neutral inset block, used for hospital administrations and the empty risk state */
+.block { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4); background: var(--page); border-radius: var(--radius-control); }
+.blockTitle { color: var(--ink); font-size: .875rem; font-weight: 600; }
+.panel .blockText { margin: 0; color: var(--body); font-size: .875rem; }
+
+/* Label and value rows: measurements, home medications */
+.rows { display: flex; flex-direction: column; margin: 0; font-size: .875rem; }
+.row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row dt { color: var(--body); }
+.row dd { margin: 0 0 0 auto; color: var(--ink); font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.unit { color: var(--muted); font-size: .8125rem; font-weight: 400; }
+
+/* Disclosures: a full-width summary with a count and a turning chevron */
+.summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 32px; list-style: none; }
+.summary::-webkit-details-marker { display: none; }
+.summaryTitle { display: flex; align-items: center; gap: var(--space-2); color: var(--ink); font-size: 1rem; font-weight: 600; }
+.chevron { flex: none; color: var(--muted); transition: transform .15s ease; }
+.disclosure[open] > .summary .chevron { transform: rotate(90deg); }
+.count { flex: none; color: var(--muted); font-size: .8125rem; font-weight: 500; }
+.disclosure[open] > .summary { padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); }
+.disclosure > .source { margin-top: var(--space-2); }
+.disclosureCard { display: block; }
+.disclosureCard > .rows { margin-top: var(--space-1); }
+.nested > .rows { margin-top: var(--space-1); }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+
+/* Patient overview */
+.patient { margin-bottom: var(--space-4); }
+.identity { display: flex; align-items: center; gap: var(--space-4); }
+.avatar { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-panel); background: var(--wash); color: var(--teal); font-weight: 700; }
+.name { color: var(--ink); font-size: 1.5rem; line-height: 1.2; }
+.panel .meta { margin: var(--space-1) 0 0; color: var(--body); font-size: .9375rem; }
+.history { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.tags { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.tags li { padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--page); color: var(--body); font-size: .8125rem; }
+
+/* Hospital administrations */
+.adminList { display: flex; flex-direction: column; margin: var(--space-1) 0 0; padding: 0; list-style: none; }
+.adminItem { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--line); font-size: .875rem; }
+.drug { color: var(--ink); font-weight: 600; }
+.adminDetail { color: var(--body); font-variant-numeric: tabular-nums; }
+
+/* Risk summary */
+.risk { border-top: 3px solid var(--teal); }
+.panel .status { white-space: nowrap; }
+.panel .statusNeutral { background: var(--page); color: var(--muted); border: 1px solid var(--line); }
+.panel .riskValue { margin: var(--space-1) 0 0; color: var(--ink); font-size: 2.75rem; font-weight: 700; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.percent { margin-left: 2px; color: var(--body); font-size: 1.5rem; font-weight: 600; }
+.panel .riskCaption { margin: 0; color: var(--body); font-size: .9375rem; }
+.panel .alert { margin: 0; border: 1px solid var(--warn-line); border-radius: var(--radius-control); padding: var(--space-2) var(--space-3); }
+.detail { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.subheading { color: var(--ink); font-size: .875rem; font-weight: 600; }
+.missing { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding-left: var(--space-5); list-style: disc; color: var(--body); font-size: .875rem; }
+.missing li::marker { color: var(--edge); }
+.empty { border: 1px dashed var(--edge); background: #fff; }
+
+/* Glucose observations */
+.readings { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.reading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.readings .reading:first-child { border-top: 0; }
+.baseline { padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-control); background: var(--page); }
+.readingText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.readingTitle { color: var(--ink); font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.panel .readingMeta { margin: 0; color: var(--muted); font-size: .8125rem; }
+.panel .readingNote { margin: 0; color: var(--body); font-size: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.panel .glucose { flex: none; margin: 0; color: var(--ink); font-size: 1.125rem; font-weight: 600; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Assistant */
+.suggestions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.suggestion { min-height: 32px; padding: var(--space-1) var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: #fff; color: var(--teal); font-size: .8125rem; font-weight: 500; text-align: left; }
+.suggestion:hover:not(:disabled) { border-color: var(--teal); background: var(--wash); }
+.log { display: flex; flex-direction: column; gap: var(--space-2); max-height: 320px; overflow: auto; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--page); }
+.message { display: flex; flex-direction: column; gap: 2px; max-width: 88%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); font-size: .875rem; overflow-wrap: anywhere; }
+.fromUser { align-self: flex-end; background: var(--wash); }
+.fromAssistant { align-self: flex-start; background: #fff; border: 1px solid var(--line); }
+.speaker { color: var(--muted); font-size: .75rem; font-weight: 600; letter-spacing: .02em; }
+.panel .messageText { margin: 0; color: var(--ink); white-space: pre-wrap; }
+.composer { display: flex; gap: var(--space-2); }
+.composer input { min-height: 40px; }
+.composer .send { flex: none; width: 40px; padding: 0; }
+
+@media (max-width: 760px) {
+  .name { font-size: 1.25rem; }
+  .avatar { width: 40px; height: 40px; }
+  .identity { gap: var(--space-3); }
+  .panel .riskValue { font-size: 2.25rem; }
+  .message { max-width: 100%; }
+}
