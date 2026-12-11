@@ -339,21 +339,12 @@ function SpeakButton({ text, checking, onHeard }: { text: PatientText; checking:
 
 // Admin-only panel for checking what the nurse view receives. Patients never see it.
 export function PatientReportsPanel() {
-  const { reports, patientMode, setPatientMode } = useDemo();
+  const { reports } = useDemo();
   return <section className={`card ${styles.admin}`} aria-labelledby="patient-reports-heading">
     <div className={styles.adminHead}>
-      <div>
-        <h2 id="patient-reports-heading">Patient reports</h2>
-        <p>What the nurse view receives. Offline demo makes no Cohere calls. Live needs PATIENT_LIVE_ENABLED=1 and CO_API_KEY on the server.</p>
-      </div>
-      <label className={styles.modeLabel}>AI mode
-        <select value={patientMode} onChange={(event) => setPatientMode(event.target.value === "live" ? "live" : "demo")}>
-          <option value="demo">Offline demo</option><option value="live">Live Cohere</option>
-        </select>
-      </label>
+      <h2 id="patient-reports-heading">Patient reports</h2>
     </div>
-    {reports.length === 0 ? <p className={styles.empty}>No reports yet. Reports sent from the Patient view appear here.</p>
-      : <ul className={styles.reportList}>{reports.map((report) => <li key={report.id}><ReportRow report={report} /></li>)}</ul>}
+    {reports.length > 0 && <ul className={styles.reportList}>{reports.map((report) => <li key={report.id}><ReportRow report={report} /></li>)}</ul>}
   </section>;
 }
 
