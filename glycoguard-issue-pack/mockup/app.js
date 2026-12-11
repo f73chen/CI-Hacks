@@ -51,7 +51,7 @@
       set({ loading: true, pdfNote: 'Reading ' + file.name + '…' });
       try {
         const res = await Api.readPdf(file);
-        set({ loading: false, noteText: res.text, pdfNote: `${file.name}: ${res.pages} page${res.pages > 1 ? 's' : ''} read ${res.by === 'Cohere Parse' ? 'by' : 'from'} ${res.by}.${res.cut ? ' Later pages were left out.' : ''} Check the text, then build the plan.` });
+        set({ loading: false, noteText: res.text, pdfNote: `${file.name}: parse finished.${res.cut ? ' Later pages were left out.' : ''}` });
       } catch (e) {
         set({ loading: false, pdfNote: 'Could not read ' + file.name + '. Paste the note instead.' });
         console.error(e);
