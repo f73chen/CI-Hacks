@@ -4,13 +4,14 @@ import Link from "next/link";
 import { Activity, ArrowLeft, ArrowRight, ClipboardPlus, HeartHandshake, LayoutDashboard, ShieldCheck, Stethoscope } from "lucide-react";
 import { useDemo } from "./demo-state";
 import { Doctor, Nurse, PatientView } from "./views";
+import { PatientReportsPanel } from "./patient";
 import { patient, productName } from "../lib/fixture";
 import type { Role } from "../lib/contracts";
 
 const roles = [
   { name: "Doctor", path: "/doctor", icon: Stethoscope, detail: "Review the admission, run a trial assessment, and explore the clinical assistant." },
   { name: "Nurse", path: "/nurse", icon: ClipboardPlus, detail: "Review the shared case and log glucose readings and bedside notes." },
-  { name: "Patient", path: "/patient", icon: HeartHandshake, detail: "See a plain-language care summary and ask about low blood sugar." }
+  { name: "Patient", path: "/patient", icon: HeartHandshake, detail: "Tell the nurse about low blood sugar symptoms, in English or Hindi." }
 ];
 
 export function Workspace({ role }: { role: Role }) {
@@ -34,9 +35,9 @@ export function Workspace({ role }: { role: Role }) {
         {role === "admin" ? <Admin /> : loaded ? <>
           {role !== "doctor" && <div className="page-title">
             <div className="eyebrow">{role === "patient" ? "Your hospital stay" : "Inpatient diabetes · synthetic case"}</div>
-            <h1>{role === "nurse" ? "Bedside monitoring" : "Your blood sugar"}</h1>
+            <h1>{role === "nurse" ? "Bedside monitoring" : "How are you feeling?"}</h1>
             <p>{role === "nurse" ? "Review the case and record observations from this stay."
-              : "See your blood sugar checks and learn what the example risk number means."}</p>
+              : "Tell your nurse about anything you feel now."}</p>
           </div>}
           {role === "doctor" ? <Doctor /> : role === "nurse" ? <Nurse /> : <PatientView />}
         </> : <section className="card empty"><h1>No case loaded</h1><p>Load the synthetic case to open the {role} workspace.</p><button className="primary" onClick={() => loadDemo(true)}>Load Mrs. Gupta’s case</button></section>}
@@ -74,5 +75,6 @@ function Admin() {
         <span className="role-action">View as {name} <ArrowRight size={17} /></span>
       </Link>
     )}</div>
+    <PatientReportsPanel />
   </>;
 }

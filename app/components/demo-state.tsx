@@ -2,8 +2,13 @@
 
 import { createContext, useContext, useRef, useState } from "react";
 import { draftPlan, mockAssistant, runDoctorWorkflow } from "../lib/adapters";
-import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Draft, Evidence } from "../lib/contracts";
+import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Draft, Evidence, SymptomReport } from "../lib/contracts";
 import { admission, patient } from "../lib/fixture";
+import { processReportText, type PatientMode } from "../lib/patient-api";
+
+export type ReportDraft = Pick<SymptomReport, "reporter" | "tapped" | "ateLastMeal"> & {
+  text: { original: string; language: "en" | "hi"; input: "typed" | "spoken" } | null;
+};
 
 type Chat = { messages: ChatMessage[]; pending: boolean; error: string };
 type ChatRole = "doctor" | "patient";
@@ -32,6 +37,40 @@ function useDemoState(guptaNote: string) {
   const [noteStatus, setNoteStatus] = useState<{ pending: boolean; error: string }>({ pending: false, error: "" });
   const noteRun = useRef<AbortController | null>(null);
 
+  const [reports, setReports] = useState<SymptomReport[]>([]);
+  const [patientMode, setPatientMode] = useState<PatientMode>("demo");
+
+  function updateReport(id: string, change: (report: SymptomReport) => SymptomReport) {
+    setReports((previous) => previous.map((report) => report.id === id ? change(report) : report));
+  }
+
+  // Saves the report right away, so the nurse view has the taps and words before any AI step finishes.
+  // Then, if there are words, translation and matching fill in the rest of the same report.
+  function submitSymptomReport(draft: ReportDraft): SymptomReport {
+    const run = generation.current;
+    const report: SymptomReport = {
+      ...draft, id: crypto.randomUUID(), time: new Date().toISOString(),
+      text: draft.text && { ...draft.text, english: draft.text.language === "en" ? draft.text.original : null },
+      matched: [], other: [], ai: draft.text ? "pending" : "done", notes: []
+    };
+    setReports((previous) => [report, ...previous]);
+    const text = draft.text;
+    if (text) {
+      processReportText(patientMode, text.original, text.language, draft.reporter, draft.tapped).then((result) => {
+        if (run !== generation.current) return;
+        updateReport(report.id, (current) => ({
+          ...current, text: current.text && { ...current.text, english: result.english },
+          matched: result.matched, other: result.other, notes: result.notes, ai: "done"
+        }));
+      }, (failure: unknown) => {
+        if (run !== generation.current) return;
+        const message = failure instanceof Error ? failure.message : "The patient AI step is unavailable.";
+        updateReport(report.id, (current) => ({ ...current, ai: "failed", notes: [message] }));
+      });
+    }
+    return report;
+  }
+
   function loadDemo(showCase: boolean) {
     generation.current += 1;
     activeRun.current?.abort();
@@ -44,6 +83,7 @@ function useDemoState(guptaNote: string) {
     setReport(null);
     setDecisions({});
     setObservations([]);
+    setReports([]);
     setAssessment(null);
     setChats({});
     setPending(false);
@@ -138,6 +178,7 @@ function useDemoState(guptaNote: string) {
     result: assessment?.result, stale, pending, error, analyze, chats, ask, progress, evidence, report, mode, setMode, decisions,
     note, setNote, readNote, reading: draft?.result.reading, plan: draft?.result.plan ?? null, planError: draft?.result.planError ?? "",
     noteChanged: Boolean(draft && draft.note !== note), noteStatus,
+    reports, submitSymptomReport, patientMode, setPatientMode,
     saveDecision: (medication: string, decision: ReviewDecision) =>
       setDecisions((previous) => ({ ...previous, [medication]: decision }))
   };

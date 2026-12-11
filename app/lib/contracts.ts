@@ -73,6 +73,28 @@ export type DoctorReport = {
   monitoring: string[];
   items: ReviewItem[];
 };
+// Patient symptom report (issue #7). The nurse view reads these from the shared demo state.
+// Symptom IDs use the terms in Diabetes Canada chapter 14 (2023), Table 1.
+export type SymptomId =
+  | "trembling" | "sweating" | "palpitations" | "hunger" | "confusion" | "drowsiness"
+  | "anxiety" | "nausea" | "tingling" | "difficulty-concentrating" | "weakness"
+  | "vision-changes" | "slurred-speech" | "headache" | "dizziness";
+
+export type SymptomReport = {
+  id: string;
+  time: string;
+  reporter: "patient" | "family" | null;
+  tapped: SymptomId[];
+  text: { original: string; language: "en" | "hi"; input: "typed" | "spoken"; english: string | null } | null;
+  matched: { symptom: SymptomId; quote: string; alsoTapped: boolean }[];
+  other: { quote: string }[];
+  ateLastMeal: "all" | "some" | "none" | null;
+  ai: "pending" | "done" | "failed";
+  // Optional, added after the issue: short messages for the nurse, such as an offline demo label,
+  // an AI failure, or Hindi translations that didn't agree.
+  notes?: string[];
+};
+
 export type DoctorEvent =
   | { stage: "intake" | "model" | "retrieval" | "reasoning" | "review" }
   | { prediction: PredictionResult }

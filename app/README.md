@@ -76,6 +76,27 @@ Cohere receives the validated synthetic intake, unchanged probability, and selec
 
 The app keeps the existing Next.js architecture and dependencies. The retrieval corpus, model adapter, and clinician review rules are provisional issue #3 implementation choices. DECISIONS.md still lists the team’s final model, mapping, retrieval and safety decisions as open.
 
+## Patient symptom report (issue #7)
+
+The Patient view lets the patient or family tell the nurse about low blood sugar symptoms from a phone-sized screen. It shows no risk score and no AI output. The taps, the words, and the two optional answers go into the shared demo state the moment the patient taps Send. Translation and matching then fill in the same report, so a slow or failed AI step never holds a report back. The nurse view reads `reports` from `useDemo()`, typed as `SymptomReport` in `lib/contracts.ts`. Admin shows each report under **Patient view AI**, so the hand-off can be checked before the nurse view exists.
+
+Offline demo is the default and makes zero Cohere calls. It has fixed results only for the messages in `patient_backend/demo.py`. In offline demo, speech still records but returns a sample sentence, which the screen labels. For live mode, choose **Live Cohere** under **Patient view AI** in Admin, and start the server with the Cohere key in its environment:
+
+```sh
+cd app
+export PATIENT_PYTHON=/absolute/path/to/python   # any Python 3.10+ with ../requirements.txt installed
+export PATIENT_LIVE_ENABLED=1
+npm run dev -- --hostname 127.0.0.1
+```
+
+`PATIENT_PYTHON` falls back to `DOCTOR_PYTHON`, then `python3`. Live mode makes these calls:
+
+- Speech, in English only. Cohere Transcribe accepts flac, mp3, ogg, and wav, but browsers record webm or mp4, so the browser converts each recording to 16 kHz mono WAV first. Recordings stop at 30 seconds. `COHERE_TRANSCRIBE_MODEL` defaults to `cohere-transcribe-03-2026`.
+- Hindi text, in Devanagari or English letters. `COHERE_TRANSLATE_MODEL` (default `north-small-translate-1.0`) translates it three times in parallel, and code keeps a reading that another one agrees with. If no two agree, the report carries a note with the other readings for the nurse. In testing, Hindi typed in English letters sometimes came back with the wrong symptom, and Devanagari didn't.
+- Matching. `COHERE_CHAT_MODEL` (default `command-a-plus-05-2026`) matches the English text to the 15 symptoms in Diabetes Canada chapter 14 (2023), Table 1, with a quote for each. Code drops any match whose quote isn't in the text. Denied, past, and other people's symptoms aren't matched. Other complaints go under `other` with their quotes, with no triage. The model never sees the taps, and code sets `alsoTapped`.
+
+`patient_backend/live_check.py` reruns the live checks on fictional messages, 3 runs each, in about 70 calls. On Dec 11 it got 39 of 39 matching runs and 12 of 12 translations right, with a median match time of 3.2 s and a slowest of 11.6 s. In an earlier 17-case test, Command A+ got 51 of 51 runs right, against 49 for North and 48 for Command A+ with a 256-token thinking cap, so matching uses Command A+ despite its 3 s wait.
+
 ## Validation
 
 From `app/`:
@@ -86,8 +107,10 @@ npm run typecheck
 npm run build
 cd doctor_backend
 ../.venv/bin/python -m unittest -v
+cd ../patient_backend
+../.venv/bin/python -m unittest -v
 ```
 
-The Python suite uses fictional data and a mocked Cohere client. Run it with any Python 3.10+ interpreter with NumPy installed.
+Both Python suites use fictional data and a mocked Cohere client. Run them with any Python 3.10+ interpreter with NumPy and the packages in ../requirements.txt installed.
 
 The Doctor intake can also be cleared with **Patient intake → Start a new fictional intake**. The Doctor view presents a fixed, source-linked monitoring review prompt for documented diabetes and a separate medication review using the retrieved guideline context. The fixed prompt is a general guideline recommendation for clinician review, with individual monitoring decisions left to the clinician. The offline score is illustrative for every intake. A trained-model score requires the approved live handoff described above.
