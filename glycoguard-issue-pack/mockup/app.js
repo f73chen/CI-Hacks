@@ -1,7 +1,7 @@
 /* GlycoGuard: the doctor view. No build step; open index.html.
    Served by server.py, the state lives on the server (GET and POST /api/state), so a nurse or bedside
    screen can read the signed plan from GET /api/plans and post events to POST /api/event
-   (docs/nurse-handoff.md). Those two views are on the nurse-view branch. Opened as a file, or on a
+   (docs/nurse-handoff.md). Those two views are in the Next.js app (app/). Opened as a file, or on a
    host without those endpoints, the page falls back to this browser's localStorage. */
 (function () {
   'use strict';
@@ -171,8 +171,8 @@
 
   /* ---------- shell ---------- */
   const VIEWS = [['doctor', 'Doctor'], ['nurse', 'Nurse'], ['patient', 'Patient']];   // the tab is this screen's own choice (the address's #part), never shared
-  /* The doctor view only. The nurse list and the bedside card are on the nurse-view branch; they read
-     the signed plan from GET /api/plans (docs/nurse-handoff.md). */
+  /* The doctor view only. The nurse and patient views are in the Next.js app (app/). A nurse or bedside
+     screen reads the signed plan from GET /api/plans (docs/nurse-handoff.md). */
   function render() {
     const active = document.activeElement, id = active && active.id, pos = active && active.selectionStart;
     document.getElementById('simclock').textContent = S.clock;
@@ -183,7 +183,7 @@
     document.getElementById('tabs').innerHTML = VIEWS.map(([id, name]) => `<a href="#${id}" class="${id === view ? 'on' : ''}" ${id === view ? 'aria-current="page"' : ''}>${name}</a>`).join('');
     root.className = 'one ' + view;
     root.innerHTML = view === 'doctor' ? `<section class="view v-doctor">${doctor()}</section>`
-      : `<section class="view"><h1>${view === 'nurse' ? 'Nurse' : 'Patient'} view</h1><p class="soon">Not in this build yet. It is being built on the nurse-view branch and reads the signed plan from GET /api/plans (docs/nurse-handoff.md).</p></section>`;
+      : `<section class="view"><h1>${view === 'nurse' ? 'Nurse' : 'Patient'} view</h1><p class="soon">This mock-up has the doctor view only. The nurse and patient views are in the main app.</p></section>`;
     root.querySelectorAll('details').forEach((d) => { if (opened.includes(dkey(d))) d.open = true; });
     if (id) { const el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   }

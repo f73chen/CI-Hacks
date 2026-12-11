@@ -6,14 +6,7 @@ The team repo for the Canada-India AI Hackathon, Dec 10 to 11, 2026, at Cohere i
 
 The demo is the mock-up in [glycoguard-issue-pack/](glycoguard-issue-pack/), served by a small Python server. The Doctor view runs on real code: it reads the note, scores the risk, applies the medicine rules, and looks up the guideline sections. Do the [Setup](#setup) below once.
 
-There are two branches:
-
-| Branch | What you see |
-|---|---|
-| `main` | The doctor view only |
-| `nurse-view` | The doctor view, the nurse list and the bedside card |
-
-**Doctor view (`main`):**
+The mock-up shows the doctor view only. The nurse and patient views are in the Next.js app in [app/](app/), and [app/README.md](app/README.md) says how to run it. The old mock-up nurse list and bedside card are kept as the tag `archive/nurse-view`.
 
 ```sh
 git checkout main
@@ -21,19 +14,11 @@ cd glycoguard-issue-pack
 ../.venv/bin/python server.py        # Windows: ..\.venv\Scripts\python server.py
 ```
 
-**All three views (`nurse-view`):**
+Open http://localhost:8000/ and press "Read note and build plan". If the port is taken, start it with `PORT=8001` in front.
 
-```sh
-git checkout nurse-view
-cd glycoguard-issue-pack
-../.venv/bin/python server.py        # Windows: ..\.venv\Scripts\python server.py
-```
+To open the mock-up on a phone or a second laptop on the same wifi, start the server with `HOST=0.0.0.0` in front and open `http://<this laptop's address>:8000/` there. Restarting the server clears the plan.
 
-Either way, open http://localhost:8000/ and press "Read note and build plan". On `nurse-view`, the tabs at the top switch between Doctor, Nurse, Bedside and All three. If the port is taken, start it with `PORT=8001` in front. After switching branches, stop the server (Ctrl+C), start it again and reload the page.
-
-To open the nurse list or the bedside card on a phone or a second laptop on the same wifi, start the server with `HOST=0.0.0.0` in front and open `http://<this laptop's address>:8000/` there. The screens stay in step through the server, and restarting it clears the plan.
-
-Building your own nurse or bedside screen? [docs/nurse-handoff.md](docs/nurse-handoff.md) has what the doctor view publishes (`GET /api/plans`) and how to send events back (`POST /api/event`). Both work on either branch.
+Building your own nurse or bedside screen? [docs/nurse-handoff.md](docs/nurse-handoff.md) has what the doctor view publishes (`GET /api/plans`) and how to send events back (`POST /api/event`).
 
 The Gupta note works with no key, because its reading is saved. Two things are optional:
 
