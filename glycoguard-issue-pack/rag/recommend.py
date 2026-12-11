@@ -151,10 +151,7 @@ def apply(base, answer, passages):
                                 for p in med.get("passages", []) if str(p.get("text", "")).startswith("No amount is given for insulin")]
         if med.get("action") and med["action"] != action:
             table = {"reduce": "decrease the dose", None: "nothing"}.get(med.get("action"), med.get("action"))
-            lines = [e for e in med.get("evidence", []) if str(e).startswith('"')][:2]
-            new["caution"] = (f"Worth a second look: going by kidney function alone, the dose table (Ch 13, Table 2) says {table}."
-                              + (f" The AI's suggestion rests on these lines in her note: {'; '.join(lines)}. Check they still hold." if lines else
-                                 " Check the note for what the AI's reason relies on."))
+            new["caution"] = f"Worth a second look: the dose table says {table}. Re-check her note (see Why)."
         out.append(new)
     return out
 
