@@ -251,6 +251,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(read_state(), 200)
         if self.path.split("?")[0] == "/api/plans":
             return self._json(read_plans(), 200)
+        if self.path.split("?")[0] == "/api/config":   # where the Next.js app (nurse and patient views) runs
+            return self._json({"main_app": os.environ.get("MAIN_APP_URL", "http://localhost:3149").rstrip("/")}, 200)
         return super().do_GET()
 
     def end_headers(self):

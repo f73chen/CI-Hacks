@@ -139,7 +139,7 @@ class Step3Recommend(unittest.TestCase):
         self.assertEqual(metformin["passages"], [{"source": "Ch 13, Table 2", "text": "metformin: at most 500 mg a day.",
                                                   "section": "Table 2, kidney function and dose", "url": "https://example.org/13"}])
         self.assertEqual((meds["linagliptin"]["action"], meds["linagliptin"]["passages"][0]["source"]), ("hold", "Ch 16"))
-        self.assertEqual(meds["linagliptin"]["caution"], "Check this one: the kidney-dose table (Ch 13, Table 2) says continue.")   # the AI and the table differ
+        self.assertTrue(meds["linagliptin"]["caution"].startswith("Worth a second look: going by kidney function alone, the dose table (Ch 13, Table 2) says continue."))   # the AI and the table differ
         insulin = meds["insulin_basal"]
         self.assertEqual((insulin["action"], insulin["dose_default"], insulin["status_text"]), ("reduce", None, "AI suggests: change dose. You set the dose."))
         self.assertFalse(insulin["options"]["hold"])

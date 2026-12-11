@@ -128,7 +128,7 @@
           </details></div>
         <div class="med-r"><div class="slide" role="group" aria-label="What to do with ${esc(m.drug)}">${names.map(([name, text]) => opt(name, text)).join('')}</div>
           <div class="slidecap" aria-hidden="true">${names.map(([name]) => mark(name)).join('')}</div>
-          ${choice === 'reduce' ? `<div class="row"><label class="lab" for="dose-${esc(m.key)}">New dose</label><input id="dose-${esc(m.key)}" class="num" inputmode="decimal" value="${esc(S.doses[m.key] != null ? S.doses[m.key] : (m.dose_default || ''))}" data-input="dose" data-key="${esc(m.key)}"><span>${esc(m.dose_unit || '')}</span>${m.dose_default ? `<span class="dosehint">Suggested: ${esc(m.dose_limit || m.dose_default + ' ' + m.dose_unit)}</span>` : ''}</div>` : ''}</div></div>`;
+          ${choice === 'reduce' ? `<div class="row"><label class="lab" for="dose-${esc(m.key)}">New dose</label><input id="dose-${esc(m.key)}" class="num" inputmode="decimal" value="${esc(S.doses[m.key] != null ? S.doses[m.key] : (m.dose_default || ''))}" data-input="dose" data-key="${esc(m.key)}"><span>${esc(m.dose_unit || '')}</span>${m.dose_default ? `<span class="dosehint">Suggested: ${esc(m.dose_limit || m.dose_default + ' ' + m.dose_unit)}</span>` : ''}</div>` : (choice === 'hold' || choice === 'continue' ? `<div class="row outcome"><span class="lab">${choice === 'hold' ? 'Stopped' : 'Continued at'}</span><b>${choice === 'hold' ? 'for now' : esc(m.home_dose || 'the home dose')}</b></div>` : '')}</div></div>`;
     };
 
 
@@ -139,12 +139,10 @@
           <button class="btn" data-act="toggleNote">${S.showNote ? 'Hide the note' : 'View the note'}</button></div></div>
       ${S.showNote ? `<div class="card note">${esc(S.noteText != null ? S.noteText : Fixtures.noteText)}</div>` : ''}
       <div class="card"><div class="riskgrid">
-          <div><div class="cap">Risk of a low in the next 72 hours</div><span class="huge">${pct(r.probability, '[X.X]%')}</span>
-            <span class="muted">Model estimate from her admission note.</span>
-            ${(r.imputed || []).length ? '<span class="muted">Typical values used for the estimate.</span>' : ''}</div>
+          <div><div class="cap">Risk of a low in the next 72 hours</div><span class="huge">${pct(r.probability, '[X.X]%')}</span></div>
           <div><div class="cap">Why</div><ul class="reasons">${r.reasons.map((z) => `<li>${esc(z.label || '[REASON FROM THE MODEL]')}</li>`).join('')}</ul></div>
           <div><div class="cap">Admitted with</div><ul class="reasons strong">${String(x.patient.summary || '').split(/\.\s*/).filter(Boolean).map((z) => `<li>${esc(z)}</li>`).join('')}</ul></div></div>
-        ${r.tier === 'high' ? `<div class="prio"><b>Prioritise her admission.</b> ${r.times_ward_average ? `${Number(r.times_ward_average).toFixed(1)} times the average risk of admitted patients. ` : ''}Check her glucose early.</div>` : ''}</div>
+        ${r.tier === 'high' ? `<div class="prio"><b>Advice:</b> ${r.times_ward_average ? `${Number(r.times_ward_average).toFixed(1)} times the average risk of admitted patients. ` : ''}Check her glucose early.</div>` : ''}</div>
       <h2>Her diabetes medicines</h2>
       ${S.meds.some((m) => m.by === 'ai') ? '<p class="ainote">Suggested by AI from the cited guideline passages. Check each source before you sign.</p>' : ''}
       <div class="medlist">${S.meds.map(medRow).join('')}</div>
@@ -170,6 +168,9 @@
   }
 
   /* ---------- shell ---------- */
+  const EMBED = new URLSearchParams(location.search).has('embed');   // shown inside the Next.js app's /doctor page, which has its own header
+  if (EMBED) document.body.classList.add('embed');
+  let mainApp = '';                                                  // where the nurse and patient views run (GET /api/config)
   const VIEWS = [['doctor', 'Doctor'], ['nurse', 'Nurse'], ['patient', 'Patient']];   // the tab is this screen's own choice (the address's #part), never shared
   /* The doctor view only. The nurse and patient views are in the Next.js app (app/). A nurse or bedside
      screen reads the signed plan from GET /api/plans (docs/nurse-handoff.md). */
@@ -183,7 +184,7 @@
     document.getElementById('tabs').innerHTML = VIEWS.map(([id, name]) => `<a href="#${id}" class="${id === view ? 'on' : ''}" ${id === view ? 'aria-current="page"' : ''}>${name}</a>`).join('');
     root.className = 'one ' + view;
     root.innerHTML = view === 'doctor' ? `<section class="view v-doctor">${doctor()}</section>`
-      : `<section class="view"><h1>${view === 'nurse' ? 'Nurse' : 'Patient'} view</h1><p class="soon">This mock-up has the doctor view only. The nurse and patient views are in the main app.</p></section>`;
+      : `<section class="view"><h1>${view === 'nurse' ? 'Nurse' : 'Patient'} view</h1><p class="soon">This mock-up has the doctor view only. The nurse and patient views are in the main app.</p>${mainApp ? `<p><a class="srclink" href="${esc(mainApp)}/${view}">Open the ${view} view in the main app <span aria-hidden="true">↗</span></a></p><p class="muted">The main app must be running at ${esc(mainApp)}. It does not yet read the plan signed here.</p>` : ''}</section>`;
     root.querySelectorAll('details').forEach((d) => { if (opened.includes(dkey(d))) d.open = true; });
     if (id) { const el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   }
@@ -201,6 +202,7 @@
   });
   render();
 
+  if (location.protocol.indexOf('http') === 0) call('GET', '/api/config').then((res) => { mainApp = res.main_app || ''; render(); }).catch(() => {});
   if (location.protocol.indexOf('http') === 0) call('GET', '/api/state').then((res) => {
     shared = true;
     if (res.version) adopt(res); else send('/api/state', { patch: sharable(S) });      // the first screen in sets the start

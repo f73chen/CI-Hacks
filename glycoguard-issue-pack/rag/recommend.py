@@ -150,8 +150,11 @@ def apply(base, answer, passages):
             new["passages"] += [{k: p[k] for k in ("source", "text", "section", "url") if k in p}
                                 for p in med.get("passages", []) if str(p.get("text", "")).startswith("No amount is given for insulin")]
         if med.get("action") and med["action"] != action:
-            said = {"reduce": "change the dose", None: "nothing"}.get(med.get("action"), med.get("action"))
-            new["caution"] = f"Check this one: the kidney-dose table (Ch 13, Table 2) says {said}."
+            table = {"reduce": "decrease the dose", None: "nothing"}.get(med.get("action"), med.get("action"))
+            lines = [e for e in med.get("evidence", []) if str(e).startswith('"')][:2]
+            new["caution"] = (f"Worth a second look: going by kidney function alone, the dose table (Ch 13, Table 2) says {table}."
+                              + (f" The AI's suggestion rests on these lines in her note: {'; '.join(lines)}. Check they still hold." if lines else
+                                 " Check the note for what the AI's reason relies on."))
         out.append(new)
     return out
 
@@ -162,15 +165,17 @@ def recommend(base, home_meds, facts, search, band, ask=ask_model, cache_path=CA
     search(query, k) -> guideline passages; band: her eGFR band's name, or None."""
     passages = {med["key"]: retrieve(med, facts, band, search) for med in home_meds}
     prompt = _prompt(home_meds, facts, passages)
-    key = hashlib.sha256((SYSTEM + prompt + os.getenv("GROQ_MODEL", "") + str(bool(os.getenv("GROQ_API_KEY")))).encode()).hexdigest()[:16]
+    # The same note always gets the same saved suggestion, on any laptop, with or without a key.
+    key = hashlib.sha256((SYSTEM + prompt).encode()).hexdigest()[:16]
+    older = hashlib.sha256((SYSTEM + prompt + os.getenv("GROQ_MODEL", "") + "True").encode()).hexdigest()[:16]  # how answers were saved before
     saved = {}
     if cache_path and os.path.exists(cache_path):
         try:
             saved = json.load(open(cache_path, encoding="utf-8"))
         except ValueError:
             saved = {}
-    if key in saved:
-        answer = saved[key]["answer"]
+    if key in saved or older in saved:
+        answer = saved[key if key in saved else older]["answer"]
     else:
         answer, model = ask(SYSTEM, prompt)
         if not isinstance(answer, dict):

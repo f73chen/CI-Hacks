@@ -2,7 +2,11 @@
 
 Use Node.js 20.9+ and Python 3.10+. Use only the organizer’s Mrs. Gupta synthetic case or fictional inputs. The prototype stores the demo in browser memory. Review actions never issue prescriptions or send orders.
 
-## Doctor view: plan flow (steps 1 and 2 of 4)
+## Doctor view: one for the whole product
+
+`/doctor` now shows the doctor view served by [glycoguard-issue-pack/server.py](../glycoguard-issue-pack/server.py) (medicine suggestions, guideline sources, Sign), inside this app's shell. Start that server too: `cd glycoguard-issue-pack && python server.py` (port 8000). Set `NEXT_PUBLIC_DOCTOR_VIEW_URL` to its address if it runs elsewhere, or to `off` for the older note-and-risk screen described below. The nurse and patient views here do not yet read the plan signed there; `GET /api/plans` on that server is where they would ([docs/nurse-handoff.md](../docs/nurse-handoff.md)).
+
+## Earlier doctor screen: plan flow (steps 1 and 2 of 4)
 
 `/doctor` opens the plan flow from [glycoguard-issue-pack/](../glycoguard-issue-pack/AGENTS.md) (issue D2). Its look follows the team's Claude design, the "Doctor: review and sign" board: IBM Plex Sans and that board's colours, with fewer words. The other views share the palette and typeface but keep their earlier layouts.
 
