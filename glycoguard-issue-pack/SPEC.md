@@ -13,15 +13,15 @@
 
 ## Doctor view
 
-**Step 1.** A text box holding the note and one button, "Read note and build plan". While it works the button reads "Reading the note…".
+**Step 1.** A text box holding the note, a "Choose a PDF note" button and one button, "Read note and build plan". A chosen PDF is read by Cohere Parse (page pictures made in the browser by pdf.js, at most 4 pages); if Parse cannot answer, the PDF's own text is used. The text lands in the box for the doctor to check, and a line says which of the two read it. While it works the button reads "Reading the note…".
 
 **Step 2, top to bottom:**
-- Patient name, age, bed, one-line summary. A "View the note" button shows the note text.
+- Patient name, age, one-line summary. No bed: at admission she may not have one yet. A "View the note" button shows the note text.
 - One dark headline sentence saying what changed.
 - Risk card: probability, times the ward average (2.5%), up to three reasons, the risk with insulin continued and held (labelled as what similar patients showed), and any inputs missing from the note. Values not yet produced by the model show as bracketed placeholders.
 - One question card, outlined until answered: "Does the stop rule for non-insulin drugs apply to her?", the lines quoted from the note, and two buttons, Yes and No.
 - One row per home diabetes medicine: name, home dose, each passage with its source chip, a status line, and Hold, Reduce, Continue buttons. The suggested choice is preselected; the doctor can change it.
-- Testing: a tick box for extra overnight checks, a tick box for the low-sugar protocol, the targets, and the review rule.
+- Testing: a tick box for extra overnight checks (no times; the ward sets them), a tick box for the low-sugar protocol, the targets, and the review rule.
 - Sign area: a hint saying what is missing, and the Sign button.
 
 **Medicine rules (exact results are in `mockup/logic.js`, checked by `mockup/logic.test.js`):**
@@ -33,6 +33,7 @@
 | Empagliflozin | Waiting | Both passages shown. Nothing preselected. "The chapters disagree. Your choice." | Continue suggested |
 | Linagliptin | Waiting | Hold suggested | Continue suggested |
 
+- Each suggestion is the AI's, made from retrieved guideline passages and checked in code: it must cite a retrieved passage, and a dose must be written in a cited passage. The row shows "AI suggests …", one sentence why, and the cited passages under Why, each with an "Open in the guideline" link that opens the chapter at that table, figure or passage. Hold, Change dose and Continue sit on one track with the chosen one filled in and a marker under the suggested one. When the AI and the dose table differ, the row says "Check this one" and what the table says. A line above the list says the suggestions are AI-made and need checking. Without the AI step the dose table below gives the suggestion.
 - The kidney rule for each drug comes from Chapter 13, Table 2 at her eGFR band (15 to 19). Every drug and band of the table is typed in. An SGLT2 inhibitor also shows Figure 1 (heart failure) and Table 1 (when it is held).
 - The stop rule comes from Chapter 16 and applies only after the doctor confirms it.
 - Long-acting insulin is never offered Hold (Chapter 16).

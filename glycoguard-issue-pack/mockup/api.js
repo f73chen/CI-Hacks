@@ -24,6 +24,34 @@
     /* Flip one flag to true when that backend endpoint is real. Needs the page served by server.py, not opened as a file. */
     LIVE: { extract: true, predict: true, decide: true, explain: true },
 
+    /* A PDF note. pdf.js (loaded from a CDN on first use) turns each page into a picture for Cohere Parse and
+       also takes the PDF's own text, which the server uses when Parse cannot answer. -> {text, by, pages, cut} */
+    async readPdf(file) {
+      const CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
+      const pdfjs = await import(CDN + 'pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = CDN + 'pdf.worker.min.mjs';
+      const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+      const count = Math.min(pdf.numPages, 4), pages = [], lines = [];
+      for (let n = 1; n <= count; n++) {
+        const page = await pdf.getPage(n), view = page.getViewport({ scale: 2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = view.width; canvas.height = view.height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: view }).promise;
+        pages.push(canvas.toDataURL('image/jpeg', 0.9));
+        let last = null, text = '';
+        for (const item of (await page.getTextContent()).items) {       // a new height on the page is a new line
+          if (last !== null && Math.abs(item.transform[5] - last) > 2) text += '\n';
+          text += item.str + (item.hasEOL ? '\n' : '');
+          last = item.transform[5];
+        }
+        lines.push(text.replace(/\n{2,}/g, '\n').trim());
+      }
+      const out = await post('/api/parse', { pages, text: lines.join('\n\n') });
+      return Object.assign(out, { pages: count, cut: pdf.numPages > count });
+    },
+
     async extractNote(noteText) {            // STEP 1  POST /api/extract {note} -> {patient, headline, inputs, home_meds, facts}
       if (this.LIVE.extract) return post('/api/extract', { note: noteText });
       await wait(600);

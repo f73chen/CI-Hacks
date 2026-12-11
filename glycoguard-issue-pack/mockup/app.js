@@ -9,7 +9,7 @@
   const GUPTA = 'gupta';
   const fresh = () => ({ step: 'note', loading: false, showNote: false, extract: null, risk: null, meds: null,
     answers: {}, picked: {}, doses: {}, extraChecks: true, protocolOn: true,
-    signedAt: null, draft: false, events: [], review: null, clock: '19:40', night: false, nurses: 2 });
+    noteText: null, pdfNote: null, signedAt: null, draft: false, events: [], review: null, clock: '19:40', night: false, nurses: 2 });
 
   let S = fresh();
   try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.step) S = Object.assign(fresh(), saved, { loading: false }); } catch (e) {}
@@ -18,7 +18,7 @@
 
   /* Shared store. `version` is the server's count of changes. Changes go up one at a time, in order;
      while any is on its way the once-a-second check is skipped, so an older copy cannot undo a click. */
-  const LOCAL = ['loading', 'showNote'];               // what one screen is doing; never shared
+  const LOCAL = ['loading', 'showNote', 'pdfNote'];               // what one screen is doing; never shared
   let shared = false, version = 0, waiting = 0, line = Promise.resolve();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
   const call = (method, path, body) => fetch(path, { method, cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
@@ -47,14 +47,27 @@
 
   /* ---------- actions ---------- */
   const A = {
+    async readPdf(file) {
+      set({ loading: true, pdfNote: 'Reading ' + file.name + '…' });
+      try {
+        const res = await Api.readPdf(file);
+        set({ loading: false, noteText: res.text, pdfNote: `${file.name}: parse finished.${res.cut ? ' Later pages were left out.' : ''}` });
+      } catch (e) {
+        set({ loading: false, pdfNote: 'Could not read ' + file.name + '. Paste the note instead.' });
+        console.error(e);
+      }
+    },
     async readNote() {
       const text = (document.getElementById('note') || {}).value || Fixtures.noteText;
+      S.noteText = text;
       set({ loading: true });
-      const extract = await Api.extractNote(text);                                   // STEP 1
+      let extract;
+      try { extract = await Api.extractNote(text); }                                 // STEP 1
+      catch (e) { set({ loading: false, pdfNote: 'The note could not be read. Check the API key in the terminal running server.py.' }); throw e; }
       const risk = await Api.predictRisk(extract.inputs);                            // STEP 2
       const meds = await Api.decideMeds(extract.home_meds, extract.facts, {});       // STEP 3
       for (const m of meds) m.passages = await Api.explain(m, extract.facts);        // STEP 4
-      set({ loading: false, step: 'plan', extract, risk, meds, answers: {}, picked: {}, doses: {} });
+      set({ loading: false, step: 'plan', noteText: text, extract, risk, meds, answers: {}, picked: {}, doses: {} });
     },
     toggleNote() { set({ showNote: !S.showNote }); },
     async answer(v) {
@@ -78,11 +91,12 @@
   const pct = (p, ph) => (p == null ? ph : (p * 100).toFixed(1) + '%');
   function doctor() {
     if (S.step === 'note') return `
-      <div class="eyebrow">Doctor · admission plan</div>
       <h1>New admission</h1>
-      <p class="sub">Step 1 of 2. Paste the admission note. Nothing else needs typing.</p>
+      <p class="sub">Choose a PDF or paste the admission note.</p>
       <div class="card"><label class="lab" for="note">Admission note</label>
-        <textarea id="note" rows="16">${esc(Fixtures.noteText)}</textarea>
+        <div class="row"><label class="btn filebtn" for="pdf">Choose a PDF note</label><input id="pdf" type="file" class="hide" ${S.loading ? 'disabled' : ''}>
+          <span class="muted">${esc(S.pdfNote || 'or paste the note below')}</span></div>
+        <textarea id="note" rows="16">${esc(S.noteText != null ? S.noteText : Fixtures.noteText)}</textarea>
         <div class="row"><button class="btn primary big" data-act="readNote" ${S.loading ? 'disabled' : ''}>${S.loading ? 'Reading the note…' : 'Read note and build plan'}</button>
         <span class="muted">Reads the note, scores her risk, applies the rules and finds the guideline passages.</span></div></div>`;
 
@@ -98,33 +112,45 @@
     const medRow = (m) => {
       const choice = S.picked[m.key] || m.action;
       const opt = (name, text) => (m.options[name] ? `<button class="seg ${name} ${choice === name ? 'on' : ''}" aria-pressed="${choice === name}" data-act="pick" data-arg="${m.key}:${name}">${esc(text)}</button>` : '');
-      const chip = (p) => (p.url ? `<a class="src" href="${esc(p.url)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(p.source)}</a>` : `<span class="src">${esc(p.source)}</span>`);
+      const chip = (p) => `<span class="src">${esc(p.source)}</span>`;
+      const open = (p) => (p.url ? `<a class="srclink" href="${esc(p.url)}" target="_blank" rel="noopener">Open in the guideline${p.section ? `: ${esc(p.section)}` : ''} <span aria-hidden="true">↗</span></a>` : (p.section ? `<span class="muted" style="display:block">Section: ${esc(p.section)}</span>` : ''));
+      const names = [['hold', 'Hold'], ['reduce', 'Change dose'], ['continue', 'Continue']].filter(([name]) => m.options[name]);
+      const mark = (name) => `<span>${m.action === name ? (m.by === 'ai' ? '▲ AI suggests' : '▲ Suggested') : ''}</span>`;
       return `<div class="card med">
         <div class="med-l"><div class="med-name"><b>${esc(m.drug)}</b><span class="muted">${esc(m.home_dose)}</span></div>
-          <div class="status ${m.status !== 'suggested' ? 'warn' : ''}">${esc(m.status_text)}${m.caution ? ` <span class="warn">${esc(m.caution)}</span>` : ''}</div>
+          ${m.status === 'suggested' && m.action
+            ? `<div class="sugg ${m.action}"><svg class="arrow ${m.action}" viewBox="0 0 24 24" aria-hidden="true"><path d="${{ reduce: 'M12 4v15M5 13l7 7 7-7', increase: 'M12 20V5M5 11l7-7 7 7', continue: 'M4 13l5 5L20 6', hold: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M6 18L18 6' }[m.action]}"/></svg><b>${{ hold: 'Hold', reduce: 'Decrease dose', increase: 'Increase dose', continue: 'Continue' }[m.action]}${m.action === 'reduce' ? (m.dose_limit ? ' to' : '*') : ''}</b>${m.action === 'reduce' ? ' ' + (m.dose_limit ? `<span class="amt">${esc(m.dose_limit)}</span>` : '') : ''}</div>${m.caution ? `<div class="status warn">${esc(m.caution)}</div>` : ''}`
+            : `<div class="status warn">${esc(m.status_text)}${m.caution ? ` ${esc(m.caution)}` : ''}</div>`}
+          ${m.why ? `<div class="aiwhy">${esc(m.why)}</div>` : ''}
           <details class="why"><summary>Why</summary>
             ${(m.evidence || []).length ? `<div class="lab">From her note</div><ul>${m.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
-            ${m.passages.length ? `<div class="lab">From the guidelines</div>${m.passages.map((p) => `<div class="passage">${chip(p)}<span>${esc(p.text)}${p.section ? `<span class="muted" style="display:block">Section: ${esc(p.section)}</span>` : ''}</span></div>`).join('')}` : ''}
+            ${m.passages.length ? `<div class="lab">From the guidelines</div>${m.passages.map((p) => `<div class="passage">${chip(p)}<span>${String(p.text).startsWith('No amount is given for insulin') ? '* ' : ''}${esc(p.text)}${open(p)}</span></div>`).join('')}` : ''}
           </details></div>
-        <div class="med-r"><div class="segs">${opt('hold', 'Hold')}${opt('reduce', 'Change dose')}${opt('continue', 'Continue')}</div>
-          ${choice === 'reduce' ? `<div class="row"><label class="lab" for="dose-${esc(m.key)}">New dose</label><input id="dose-${esc(m.key)}" class="num" inputmode="decimal" value="${esc(S.doses[m.key] != null ? S.doses[m.key] : (m.dose_default || ''))}" data-input="dose" data-key="${esc(m.key)}"><span>${esc(m.dose_unit || '')}</span>${m.dose_default ? `<span class="muted">Suggested: ${esc(m.dose_limit || m.dose_default + ' ' + m.dose_unit)}</span>` : ''}</div>` : ''}</div></div>`;
+        <div class="med-r"><div class="slide" role="group" aria-label="What to do with ${esc(m.drug)}">${names.map(([name, text]) => opt(name, text)).join('')}</div>
+          <div class="slidecap" aria-hidden="true">${names.map(([name]) => mark(name)).join('')}</div>
+          ${choice === 'reduce' ? `<div class="row"><label class="lab" for="dose-${esc(m.key)}">New dose</label><input id="dose-${esc(m.key)}" class="num" inputmode="decimal" value="${esc(S.doses[m.key] != null ? S.doses[m.key] : (m.dose_default || ''))}" data-input="dose" data-key="${esc(m.key)}"><span>${esc(m.dose_unit || '')}</span>${m.dose_default ? `<span class="dosehint">Suggested: ${esc(m.dose_limit || m.dose_default + ' ' + m.dose_unit)}</span>` : ''}</div>` : ''}</div></div>`;
     };
 
 
     return `
-      <div class="head"><div><div class="eyebrow">Doctor · admission plan</div>
-        <h1>${esc(x.patient.name)}, ${x.patient.age} · Bed ${esc(x.patient.bed)}</h1><p class="sub">${esc(x.patient.summary)}</p></div>
-        <div class="row"><b>1 Note read</b><span aria-hidden="true">→</span><b>2 Review and sign</b>
+      <div class="head"><div>
+        <h1>${esc(x.patient.name)}</h1>${x.patient.age ? `<p class="subhead">${esc(x.patient.age)} years</p>` : ''}</div>
+        <div class="row">
           <button class="btn" data-act="toggleNote">${S.showNote ? 'Hide the note' : 'View the note'}</button></div></div>
-      ${S.showNote ? `<div class="card note">${esc(Fixtures.noteText)}</div>` : ''}
-      <div class="card"><div class="cap">Risk of a low in the next 72 hours</div>
-        <div class="row base"><span class="huge">${pct(r.probability, '[X.X]%')}</span>
-          <ul class="reasons">${r.reasons.map((z) => `<li>${esc(z.label || '[REASON FROM THE MODEL]')}</li>`).join('')}</ul></div></div>
+      ${S.showNote ? `<div class="card note">${esc(S.noteText != null ? S.noteText : Fixtures.noteText)}</div>` : ''}
+      <div class="card"><div class="riskgrid">
+          <div><div class="cap">Risk of a low in the next 72 hours</div><span class="huge">${pct(r.probability, '[X.X]%')}</span>
+            <span class="muted">Model estimate from her admission note.</span>
+            ${(r.imputed || []).length ? '<span class="muted">Typical values used for the estimate.</span>' : ''}</div>
+          <div><div class="cap">Why</div><ul class="reasons">${r.reasons.map((z) => `<li>${esc(z.label || '[REASON FROM THE MODEL]')}</li>`).join('')}</ul></div>
+          <div><div class="cap">Admitted with</div><ul class="reasons strong">${String(x.patient.summary || '').split(/\.\s*/).filter(Boolean).map((z) => `<li>${esc(z)}</li>`).join('')}</ul></div></div>
+        ${r.tier === 'high' ? `<div class="prio"><b>Prioritise her admission.</b> ${r.times_ward_average ? `${Number(r.times_ward_average).toFixed(1)} times the average risk of admitted patients. ` : ''}Check her glucose early.</div>` : ''}</div>
       <h2>Her diabetes medicines</h2>
-      ${S.meds.map(medRow).join('')}
+      ${S.meds.some((m) => m.by === 'ai') ? '<p class="ainote">Suggested by AI from the cited guideline passages. Check each source before you sign.</p>' : ''}
+      <div class="medlist">${S.meds.map(medRow).join('')}</div>
       <div class="cols wide">
         <div class="card"><details class="why"><summary>Overnight checks and low-sugar protocol</summary>
-          <label class="tick"><input type="checkbox" ${S.extraChecks ? 'checked' : ''} data-act="toggleExtra"><span><b>Extra overnight checks at 23:30 and 02:30.</b> Routine checks stay: before meals and at bedtime (Ch 16, Rec 2).</span></label>
+          <label class="tick"><input type="checkbox" ${S.extraChecks ? 'checked' : ''} data-act="toggleExtra"><span><b>Extra overnight checks.</b> Routine checks stay: before meals and at bedtime (Ch 16, Rec 2).</span></label>
           <label class="tick"><input type="checkbox" ${S.protocolOn ? 'checked' : ''} data-act="toggleProtocol"><span><b>Low-sugar protocol on.</b> 15 g of sugar, recheck in 15 minutes, repeat if still low (Ch 14, Recs 8 to 12).</span></label>
           <div>Targets: 5.0 to 8.0 before meals, under 10.0 at any time (Ch 16, Rec 5). A reading of 3.9 or lower comes back to you (Ch 16).</div></details></div>
         <div class="card center">${canEdit ? `
@@ -144,19 +170,30 @@
   }
 
   /* ---------- shell ---------- */
+  const VIEWS = [['doctor', 'Doctor'], ['nurse', 'Nurse'], ['patient', 'Patient']];   // the tab is this screen's own choice (the address's #part), never shared
   /* The doctor view only. The nurse list and the bedside card are on the nurse-view branch; they read
      the signed plan from GET /api/plans (docs/nurse-handoff.md). */
   function render() {
     const active = document.activeElement, id = active && active.id, pos = active && active.selectionStart;
     document.getElementById('simclock').textContent = S.clock;
     const root = document.getElementById('app');
-    root.className = 'one doctor';
-    root.innerHTML = `<section class="view v-doctor">${doctor()}</section>`;
+    const dkey = (d) => ((d.closest('.card') || d).querySelector('b') || {}).textContent + '|' + d.querySelector('summary').textContent;
+    const opened = [...root.querySelectorAll('details[open]')].map(dkey);   // a redraw must not close what the doctor opened
+    const view = VIEWS.some((v) => v[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'doctor';
+    document.getElementById('tabs').innerHTML = VIEWS.map(([id, name]) => `<a href="#${id}" class="${id === view ? 'on' : ''}" ${id === view ? 'aria-current="page"' : ''}>${name}</a>`).join('');
+    root.className = 'one ' + view;
+    root.innerHTML = view === 'doctor' ? `<section class="view v-doctor">${doctor()}</section>`
+      : `<section class="view"><h1>${view === 'nurse' ? 'Nurse' : 'Patient'} view</h1><p class="soon">Not in this build yet. It is being built on the nurse-view branch and reads the signed plan from GET /api/plans (docs/nurse-handoff.md).</p></section>`;
+    root.querySelectorAll('details').forEach((d) => { if (opened.includes(dkey(d))) d.open = true; });
     if (id) { const el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   }
+  window.addEventListener('hashchange', () => render());
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-act]');
     if (t && A[t.dataset.act] && !t.disabled) A[t.dataset.act](t.dataset.arg);
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'pdf' && e.target.files[0]) A.readPdf(e.target.files[0]);
   });
   document.addEventListener('input', (e) => {
     const k = e.target.dataset.input;
