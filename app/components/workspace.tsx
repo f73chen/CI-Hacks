@@ -9,7 +9,7 @@ import styles from "./admin-shell.module.css";
 
 const roles = [
   { name: "Doctor", path: "/doctor", purpose: "Admission and clinical review" },
-  { name: "Nurse", path: "/nurse", purpose: "Bedside monitoring" },
+  { name: "Nurse", path: "/nurse", purpose: "Patient monitoring" },
   { name: "Patient", path: "/patient", purpose: "Symptom reporting" }
 ];
 
@@ -35,7 +35,7 @@ export function Workspace({ role }: { role: Role }) {
         {role === "admin" ? <Admin /> : loaded ? <>
           {/* The patient screen draws its own greeting, so it can switch language (issue #25). */}
           {role === "nurse" && <div className="page-title">
-            <h1>Bedside monitoring</h1>
+            <h1>Patient monitoring</h1>
             <p>Signed plans, bedside reports, glucose readings and actions.</p>
           </div>}
           {role === "doctor" ? <Doctor /> : role === "nurse" ? <Nurse /> : <PatientView />}
