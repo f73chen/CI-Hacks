@@ -94,7 +94,7 @@ def _placed(passage):
 # raises `version`, and screens ask for the state about once a second. Restarting the server clears it.
 _lock = threading.Lock()
 _store = {"version": 0, "state": {}}
-EVENT_TYPES = ("symptom", "call", "cancel_call", "ack", "reading", "nurse_flag", "remove_flag")
+EVENT_TYPES = ("symptom", "call", "cancel_call", "ack", "reading", "nurse_flag", "remove_flag", "seen")
 
 
 def _snapshot():
@@ -137,7 +137,7 @@ def add_event(body):
         if not state.get("night") and kind in ("symptom", "call"):
             state["night"], state["clock"] = True, "03:10"
         else:
-            state["clock"] = _later(state.get("clock", "19:40"), {"call": 2, "ack": 1, "reading": 5}.get(kind, 1))
+            state["clock"] = _later(state.get("clock", "19:40"), {"call": 2, "ack": 1, "reading": 5, "seen": 0}.get(kind, 1))
         state["events"] = state.get("events", []) + [{
             "patient": body["patient"], "type": kind, "detail": None if detail is None else str(detail)[:40],
             "at": state["clock"]}]

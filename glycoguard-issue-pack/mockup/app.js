@@ -89,7 +89,10 @@
     const x = S.extract, r = S.risk;
     const check = Logic.signCheck(S.meds, S.picked, S.doses);
     const canEdit = !S.signedAt || S.draft;
-    const mine = S.events.filter((e) => e.patient === GUPTA);
+    const typeText = { symptom: (e) => `Tapped "${label(e.detail).toLowerCase()}" on the bedside card`, call: () => 'Pressed Call my nurse', cancel_call: () => 'Cancelled the call',
+      ack: () => 'Nurse on the way', reading: (e) => `Reading ${esc(e.detail)}${parseFloat(e.detail) <= 3.9 ? '. Treated under the low-sugar protocol' : ''}`,
+      nurse_flag: () => 'Nurse added an extra check', remove_flag: () => 'Nurse removed the added check' };
+    const mine = S.events.filter((e) => e.patient === GUPTA && typeText[e.type]);   // 'seen' and any newer type stay off this list
     const lowReading = mine.filter((e) => e.type === 'reading' && parseFloat(e.detail) <= 3.9).slice(-1)[0];
 
     const medRow = (m) => {
@@ -107,9 +110,6 @@
           ${choice === 'reduce' ? `<div class="row"><label class="lab" for="dose-${esc(m.key)}">New dose</label><input id="dose-${esc(m.key)}" class="num" inputmode="decimal" value="${esc(S.doses[m.key] != null ? S.doses[m.key] : (m.dose_default || ''))}" data-input="dose" data-key="${esc(m.key)}"><span>${esc(m.dose_unit || '')}</span>${m.dose_default ? `<span class="muted">Suggested: ${esc(m.dose_limit || m.dose_default + ' ' + m.dose_unit)}</span>` : ''}</div>` : ''}</div></div>`;
     };
 
-    const typeText = { symptom: (e) => `Tapped "${label(e.detail).toLowerCase()}" on the bedside card`, call: () => 'Pressed Call my nurse', cancel_call: () => 'Cancelled the call',
-      ack: () => 'Nurse on the way', reading: (e) => `Reading ${esc(e.detail)}${parseFloat(e.detail) <= 3.9 ? '. Treated under the low-sugar protocol' : ''}`,
-      nurse_flag: () => 'Nurse added an extra check', remove_flag: () => 'Nurse removed the added check' };
 
     return `
       <div class="head"><div><div class="eyebrow">Doctor · admission plan</div>

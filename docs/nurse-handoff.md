@@ -79,8 +79,9 @@ The server adds the time (`at`) from the demo clock and returns the whole state.
 | `reading` | nurse | the glucose value as text, for example `"3.6"` |
 | `nurse_flag` | nurse (added a check) | none |
 | `remove_flag` | nurse (removed the added check) | none |
+| `seen` | nurse (tapped a row to mark its changes as seen) | none |
 
-A reading closes the call and the symptoms recorded before it. A reading of 3.9 or lower is a low (Chapter 16's number).
+`seen` does not move the clock and does not show on the doctor page. A reading closes the call and the symptoms recorded before it. A reading of 3.9 or lower is a low (Chapter 16's number).
 
 ## Rules your screen has to keep
 
