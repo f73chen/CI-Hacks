@@ -1,0 +1,122 @@
+# GlycoGuard: instructions for teammates and coding agents (Codex, Claude)
+
+Read this file before working on any issue. If an issue and this file disagree, this file wins; fix the issue.
+
+## What we are building
+
+A tool used when a patient with diabetes is admitted to hospital. It estimates the risk of low blood sugar
+(glucose under 4.0 mmol/L in the first 72 hours) and turns that into one signed plan, seen three ways:
+
+1. **Doctor** pastes the admission note, sees the risk and why, confirms next steps in testing and treatment, signs.
+2. **Nurse** gets a ranked worklist built from signed plans, with extra glucose checks for high-risk patients.
+3. **Patient and family** get a picture-based symptom card and a "Call my nurse" button.
+4. Symptoms, calls and readings flow back to the nurse's queue and the doctor's screen.
+
+The demo case is Mrs. Gupta (see `fixtures/gupta_note.txt`). Phase 1 (doctor view) must work end to end
+before phase 2 (nurse logic) or phase 3 (connecting them). If time runs short, cut phase 3 first, then phase 2.
+
+## Rules that must never be broken
+
+- **The language model never chooses an action or a dose.** Actions come from the rule table in code. Doses are arithmetic in code on the home dose. Cohere extracts facts, retrieves passages and words explanations.
+- **No citation, no suggestion.** If guideline search returns nothing for a rule, show "no guideline support found" and do not present the action as recommended.
+- **Only hold, reduce, continue or increase existing diabetes drugs.** Never suggest starting a new drug.
+- **Never suggest stopping basal insulin entirely in type 1 diabetes.**
+- **The doctor signs.** Nothing reaches the nurse or patient views until a plan is signed. Changes after admission are new drafts that need a new signature.
+- **The risk number appears on the doctor view only.** The nurse view shows the tier. The patient view shows no number and no tier.
+- **Never tell a patient or family they are at low or slight risk.**
+- **The symptom card goes to every patient on insulin or a sulfonylurea**, whatever their tier.
+- **Required checks are never dropped silently.** Routine checks, signed extra checks and nurse-added checks stay on the list. If the shift is overbooked, flag it; a person decides.
+- **The app adds to the hospital's call bell and emergency process; it never replaces them.** The patient card says so.
+- **No patient data leaves Health Data Nexus (HDN).** Only the exported model and aggregate statistics. Every ward patient other than Mrs. Gupta is invented and labelled as sample data.
+
+## Shared contract
+
+Every view reads and writes one object, the plan. Do not rename fields without updating this file and telling the team.
+
+```json
+{
+  "patient": {"id": "gupta", "name": "Mrs. Gupta", "bed": "4", "age": 72},
+  "risk": {
+    "probability": 0.0,
+    "times_ward_average": 0.0,
+    "tier": "high | routine",
+    "reasons": [{"label": "Admission glucose 4.3", "direction": "raises | lowers"}],
+    "imputed": ["urea"],
+    "insulin_what_if": {"continued": 0.0, "held": 0.0}
+  },
+  "facts": {
+    "egfr": 19, "aki": true, "eating_less": true, "acutely_ill": true,
+    "admission_glucose": 4.3, "diabetes_type": 2, "missing": ["urea"]
+  },
+  "medicines": [{
+    "drug": "Insulin glargine", "cls": "insulin_basal", "home_dose": "16 units daily",
+    "action": "hold | reduce | continue | increase",
+    "dose_range": {"low": 8, "high": 13, "unit": "units"},
+    "why": "one sentence",
+    "source": {"title": "", "section": "", "url": "", "passage": ""},
+    "restart_when": null,
+    "doctor_choice": null
+  }],
+  "testing": {"extra_checks": ["23:30", "02:30"], "protocol_on": true},
+  "signed": {"by": null, "at": null},
+  "events": [{"type": "symptom | call | ack | reading | nurse_flag", "at": "ISO time", "by": "", "detail": {}}]
+}
+```
+
+Function signatures (Python). Keep them pure where possible so they can be tested without the UI.
+
+| Function | Owner issue | In | Out |
+|---|---|---|---|
+| `predict(inputs)` | M2 | dict of the 26 bedside inputs, missing as `None` | the `risk` block |
+| `extract_note(note_text)` | C1 | admission note text | `{"inputs", "home_meds", "facts"}` |
+| `cite(query, k=2)` | C2 | search text | list of `{"title", "section", "url", "passage"}`; empty means no support |
+| `explain(medicine, facts)` | C3 | one medicine decision | `{"why", "source", "sources"}`; `section` says which part of the guideline |
+| `decide_meds(home_meds, facts, tier)` | D1 | extracted medicines and facts | list for `medicines` (no `why` wording yet) |
+| `build_plan(note_text)` | D2 | admission note text | unsigned plan |
+| `sign_plan(plan, doctor, choices)` | D3 | plan and the doctor's edits | signed plan |
+| `add_event(plan_id, event)` | D3 | one event | updated plan |
+| `rank_queue(plans, now, staffing)` | N1 | signed plans | ordered worklist |
+
+Drug classes for `cls`: `insulin_basal`, `insulin_other`, `metformin`, `sglt2`, `dpp4`, `sulfonylurea`, `meglitinide`, `glp1`, `tzd`, `acarbose`.
+
+Symptom ids: `shaky`, `sweaty`, `heart_pounding`, `very_hungry`, `confused`, `hard_to_wake`. The last two are severe.
+
+## Config: one file, no magic numbers elsewhere
+
+Values marked TEAM DECIDES are placeholders. Change them in `config.py` only.
+
+| Name | Value | Note |
+|---|---|---|
+| `WARD_AVERAGE_RISK` | 0.025 | 130 lows in 5,192 stays |
+| `EXTRA_CHECK_CUTOFF` | 0.05 | TEAM DECIDES. Risk at or above this is tier `high` and gets extra checks |
+| `MAX_EXTRA_CHECKS_PER_NIGHT` | 2 | TEAM DECIDES. Cap per patient |
+| `EXTRA_CHECK_TIMES` | ["23:30", "02:30"] | Placeholder until the hour-of-first-low histogram (M5) |
+| `MINUTES_PER_CHECK` | 5 | TEAM DECIDES |
+| `SPARE_MINUTES_PER_NURSE` | 20 | TEAM DECIDES |
+| `INSULIN_REDUCE_RANGE` | (0.20, 0.50) | Placeholder. Needs a citable source or a mentor's answer |
+| `ESCALATE_AFTER_MINUTES` | 5 | TEAM DECIDES. Hospital policy in real life |
+| `COHERE_TIMEOUT_SECONDS` | 20 | Fall back to the cached result after this |
+
+## Model facts (use these words in the UI and pitch)
+
+- 2.5% of stays have a low. The main model's cross-validated AUROC is about 0.65; the 26-input bedside model's is 0.62. Both figures are from before the leak fixes in M1.
+- The score is calibrated: the top fifth of scores had a 5.0% rate of lows and held about 40% of all lows.
+- So a high score means roughly 1 in 20. It decides who gets extra checks. It does not justify a medicine change by itself.
+- The demo uses the bedside model (inputs come from the note). The submission uses the main model.
+
+## How to work an issue
+
+1. Read the issue's **Contract** and **Done when** first. Build to those, nothing more.
+2. Work against `fixtures/` until the real function lands. Never block on another issue.
+3. Touch only the files the issue names. If you need a contract change, stop and say so in the issue.
+4. Add or update a test for each **Done when** line that can be tested.
+5. Steps marked **HUMAN ONLY** need Health Data Nexus or a person in the room. Agents: prepare the code and stop there.
+6. Paths in issues are suggestions. Match the repository's existing layout if it differs.
+
+## Open questions for a mentor
+
+- On a general medicine ward, who sets how often a diabetic patient's glucose is checked?
+- Can a nurse add checks on her own judgement or under a protocol?
+- Does a symptom report need a new order, or does the low-sugar protocol cover a check right away?
+- Which rule does their hospital use for reducing basal insulin at admission?
+- Should "confused" and "hard to wake" interrupt the nurse like a call?

@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useRef, useState } from "react";
-import { mockAssistant, runDoctorWorkflow } from "../lib/adapters";
-import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Evidence } from "../lib/contracts";
+import { draftPlan, mockAssistant, runDoctorWorkflow } from "../lib/adapters";
+import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Draft, Evidence } from "../lib/contracts";
 import { admission, patient } from "../lib/fixture";
 
 type Chat = { messages: ChatMessage[]; pending: boolean; error: string };
@@ -11,7 +11,7 @@ type Stage = Extract<DoctorEvent, { stage: unknown }>["stage"];
 export type ReviewDecision = { status: "accepted" | "edited" | "rejected"; note?: string };
 const fixture: DoctorIntake = { ...admission, patient, medicationWindowComplete: false };
 
-function useDemoState() {
+function useDemoState(guptaNote: string) {
   const [data, setData] = useState(fixture);
   const [loaded, setLoaded] = useState(false);
   const [observations, setObservations] = useState<ClinicalObservation[]>([]);
@@ -26,6 +26,11 @@ function useDemoState() {
   const [report, setReport] = useState<DoctorReport | null>(null);
   const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
   const [mode, setMode] = useState<"demo" | "live">("demo");
+  // Plan flow: the pasted note, what extract_note() read from it, and the unsigned plan.
+  const [note, setNote] = useState(guptaNote);
+  const [draft, setDraft] = useState<{ result: Draft; note: string } | null>(null);
+  const [noteStatus, setNoteStatus] = useState<{ pending: boolean; error: string }>({ pending: false, error: "" });
+  const noteRun = useRef<AbortController | null>(null);
 
   function loadDemo(showCase: boolean) {
     generation.current += 1;
@@ -43,6 +48,28 @@ function useDemoState() {
     setChats({});
     setPending(false);
     setError("");
+    noteRun.current?.abort();
+    noteRun.current = null;
+    setNote(guptaNote);
+    setDraft(null);
+    setNoteStatus({ pending: false, error: "" });
+  }
+
+  async function readNote() {
+    if (noteRun.current) return;
+    const run = new AbortController();
+    noteRun.current = run;
+    const text = note;
+    setNoteStatus({ pending: true, error: "" });
+    try {
+      const result = await draftPlan(text, run.signal);
+      if (noteRun.current === run) setDraft({ result, note: text });
+      if (noteRun.current === run) setNoteStatus({ pending: false, error: "" });
+    } catch (failure) {
+      if (noteRun.current === run) setNoteStatus({ pending: false, error: failure instanceof Error ? failure.message : "The note could not be read." });
+    } finally {
+      if (noteRun.current === run) noteRun.current = null;
+    }
   }
 
   function newIntake() {
@@ -109,6 +136,8 @@ function useDemoState() {
     loaded, loadDemo, newIntake, data, setData, observations,
     addObservation: (observation: ClinicalObservation) => setObservations((previous) => [observation, ...previous]),
     result: assessment?.result, stale, pending, error, analyze, chats, ask, progress, evidence, report, mode, setMode, decisions,
+    note, setNote, readNote, reading: draft?.result.reading, plan: draft?.result.plan ?? null, planError: draft?.result.planError ?? "",
+    noteChanged: Boolean(draft && draft.note !== note), noteStatus,
     saveDecision: (medication: string, decision: ReviewDecision) =>
       setDecisions((previous) => ({ ...previous, [medication]: decision }))
   };
@@ -116,8 +145,8 @@ function useDemoState() {
 
 const DemoContext = createContext<ReturnType<typeof useDemoState> | null>(null);
 
-export function DemoProvider({ children }: { children: React.ReactNode }) {
-  const state = useDemoState();
+export function DemoProvider({ children, guptaNote }: { children: React.ReactNode; guptaNote: string }) {
+  const state = useDemoState(guptaNote);
   return <DemoContext.Provider value={state}>{children}</DemoContext.Provider>;
 }
 

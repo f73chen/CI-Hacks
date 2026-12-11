@@ -1,0 +1,6 @@
+cohere
+numpy
+requests
+beautifulsoup4
+pypdf
+pytest

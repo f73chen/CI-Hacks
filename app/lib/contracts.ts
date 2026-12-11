@@ -79,3 +79,41 @@ export type DoctorEvent =
   | { evidence: Evidence[] }
   | { report: DoctorReport }
   | { error: string };
+
+// Plan flow (issue pack). Field names follow the pack's AGENTS.md contract, so they stay snake_case.
+export type DrugClass = "insulin_basal" | "insulin_other" | "metformin" | "sglt2" | "dpp4"
+  | "sulfonylurea" | "meglitinide" | "glp1" | "tzd" | "acarbose";
+export type HomeMed = { drug: string; cls: DrugClass; dose: string | null; frequency: string | null };
+export type NoteFacts = {
+  egfr: number | null; aki: boolean | null; eating_less: boolean | null; acutely_ill: boolean | null;
+  admission_glucose: number | null; diabetes_type: 1 | 2 | null; missing: string[];
+};
+export type NoteExtraction = { inputs: Record<string, number | string | null>; home_meds: HomeMed[]; facts: NoteFacts };
+export type NoteReading = {
+  extraction: NoteExtraction;
+  meta: { source: "fixture" | "saved" | "live"; seconds: number; quotes: Record<string, string>; flags: string[]; fallback?: string };
+  labels: Record<string, string>;
+  units: Record<string, string>;
+};
+export type Risk = {
+  probability: number; times_ward_average: number; tier: "high" | "routine";
+  reasons: { label: string; direction: "raises" | "lowers" }[];
+  imputed: string[]; insulin_what_if: { continued: number; held: number };
+};
+export type PlanMedicine = {
+  drug: string; cls: DrugClass; home_dose: string | null;
+  action: "hold" | "reduce" | "continue" | "increase";
+  dose_range: { low: number; high: number; unit: string } | null;
+  why: string; source: { title: string; section: string; url: string; passage: string } | null;
+  restart_when: string | null; doctor_choice: string | null;
+};
+export type Plan = {
+  patient: { id: string; name: string; bed: string | null; age: number | null };
+  risk: Risk; facts: NoteFacts; medicines: PlanMedicine[];
+  testing: { extra_checks: string[]; protocol_on: boolean };
+  signed: { by: string | null; at: string | null };
+  events: { type: "symptom" | "call" | "ack" | "reading" | "nurse_flag"; at: string; by: string; detail: Record<string, unknown> }[];
+};
+export type PlanEvent = { stage: "extract" | "risk" | "done" } | NoteReading | { plan: Plan } | { error: string };
+// What one click on "Read note" returns. The plan is null when the note was read but the risk could not be worked out.
+export type Draft = { reading: NoteReading; plan: Plan | null; planError: string };

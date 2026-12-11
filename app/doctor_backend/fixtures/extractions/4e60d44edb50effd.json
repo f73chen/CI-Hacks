@@ -1,0 +1,102 @@
+{
+ "note_key": "4e60d44edb50effd",
+ "source": "fixture",
+ "model": null,
+ "saved_at": "2026-12-11T04:12:05+00:00",
+ "result": {
+  "inputs": {
+   "age": 72,
+   "sex": "female",
+   "lab_glur": 4.3,
+   "lab_cr": 234,
+   "lab_urea": null,
+   "lab_alb": 35,
+   "lab_hgb": 108,
+   "lab_iwbcr": 8.7,
+   "lab_plt": 248,
+   "lab_na": 134,
+   "lab_k": 4.9,
+   "lab_cl": 102,
+   "lab_co2": 21,
+   "lab_mg": 0.78,
+   "lab_ca": 2.23,
+   "vital_spulse": 96,
+   "vital_sbpsystolic": 158,
+   "vital_srespirations": 24,
+   "vital_stemperature": 36.7,
+   "vital_so2saturation": 89,
+   "med_insulin": 1,
+   "med_sulfonylurea": 0
+  },
+  "home_meds": [
+   {
+    "drug": "Metformin",
+    "cls": "metformin",
+    "dose": "500 mg",
+    "frequency": "BID"
+   },
+   {
+    "drug": "Insulin Glargine",
+    "cls": "insulin_basal",
+    "dose": "16 units",
+    "frequency": "daily"
+   },
+   {
+    "drug": "Empagliflozin",
+    "cls": "sglt2",
+    "dose": "10 mg",
+    "frequency": "daily"
+   },
+   {
+    "drug": "Linagliptin",
+    "cls": "dpp4",
+    "dose": "5 mg",
+    "frequency": "daily"
+   }
+  ],
+  "facts": {
+   "egfr": 19,
+   "aki": true,
+   "eating_less": true,
+   "acutely_ill": true,
+   "admission_glucose": 4.3,
+   "diabetes_type": 2,
+   "missing": [
+    "urea"
+   ]
+  }
+ },
+ "details": {
+  "quotes": {
+   "age": "Age: 72 years",
+   "sex": "72-year-old woman",
+   "lab_glur": "Random blood glucose: 4.3 mmol/L",
+   "lab_cr": "Creatinine: 234 µmol/L",
+   "lab_alb": "Albumin: 35 g/L",
+   "lab_hgb": "Hemoglobin: 108 g/L",
+   "lab_iwbcr": "White blood cell count: 8.7 × 10⁹/L",
+   "lab_plt": "Platelet count: 248 × 10⁹/L",
+   "lab_na": "Sodium: 134 mmol/L",
+   "lab_k": "Potassium: 4.9 mmol/L",
+   "lab_cl": "Chloride: 102 mmol/L",
+   "lab_co2": "Bicarbonate: 21 mmol/L",
+   "lab_mg": "Magnesium: 0.78 mmol/L",
+   "lab_ca": "Calcium: 2.23 mmol/L",
+   "vital_spulse": "Heart rate: 96 beats/min",
+   "vital_sbpsystolic": "Blood pressure: 158/86 mmHg",
+   "vital_srespirations": "Respiratory rate: 24 breaths/min",
+   "vital_stemperature": "Temperature: 36.7 °C",
+   "vital_so2saturation": "SpO₂: 89% on room air",
+   "med:Metformin": "Metformin: 500 mg PO BID",
+   "med:Insulin Glargine": "Insulin Glargine: 16 units SC daily",
+   "med:Empagliflozin": "Empagliflozin: 10 mg PO daily",
+   "med:Linagliptin": "Linagliptin: 5 mg PO daily",
+   "egfr": "Estimated GFR: 19 mL/min/1.73 m²",
+   "aki": "acute kidney injury on chronic kidney disease",
+   "eating_less": "Her oral intake has been reduced over the past 3 days",
+   "acutely_ill": "presenting with acute decompensated heart failure",
+   "diabetes_type": "Type 2 diabetes mellitus"
+  },
+  "flags": []
+ }
+}

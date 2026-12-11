@@ -2,6 +2,33 @@
 
 Use Node.js 20.9+ and Python 3.10+. Use only the organizer’s Mrs. Gupta synthetic case or fictional inputs. The prototype stores the demo in browser memory. Review actions never issue prescriptions or send orders.
 
+## Doctor view: plan flow (steps 1 and 2 of 4)
+
+`/doctor` opens the plan flow from [glycoguard-issue-pack/](../glycoguard-issue-pack/AGENTS.md) (issue D2). Its look follows the team's Claude design, the "Doctor: review and sign" board: IBM Plex Sans and that board's colours, with fewer words. The other views share the palette and typeface but keep their earlier layouts.
+
+Built so far:
+
+1. **Note.** The Gupta note is prefilled. **Read note** runs `extract_note()`.
+2. **Risk.** `predict()` scores the 22 inputs read from the note. The screen shows the probability, how many times the ward average it is, the three inputs that moved it most, the risk with insulin continued and held, and the inputs filled with a typical value.
+
+Medicine suggestions, testing and Sign are step 3. Guideline sources are step 4.
+
+```sh
+cd app
+npm ci
+npm run dev -- --hostname 127.0.0.1
+```
+
+Open http://127.0.0.1:3000/admin, then **Load demo case → View as Doctor → Read note**.
+
+- The Gupta note returns a saved reading with no Cohere call and no key. That reading is hand-made from the note ("Saved example" on screen) until someone runs `python doctor_backend/extract.py --refresh --save` with `CO_API_KEY` set.
+- Any other note calls Cohere, which needs `CO_API_KEY` in the terminal that runs `npm run dev`, and a Python with the `cohere` package. The route uses `DOCTOR_PYTHON`, else a `.venv` in `app/` or the repo root, else `python3`. This call has not been checked end to end against a real key yet.
+- The risk comes from [models/bedside_model.json](../models/bedside_model.json), made from the tracked `bedside_model.joblib` by `python models/joblib_to_json.py`. That script reads the file without running any code in it and checks it holds parameters only. `EXPORTED_MODEL_PATH` points `predict()` at another bedside JSON. The weights are from before the M1 leak fixes.
+- What 0 and 1 mean for the model's `sex` input is not confirmed, so `SEX_CODES` in `doctor_backend/config.py` is unset and the model's median is used. For Mrs. Gupta that gives 5.9%. The other coding would give 5.7%.
+- `python doctor_backend/plan.py` prints the unsigned plan. `fixtures/gupta_plan.json` is the same plan for the nurse and patient views to build against; `medicines` is empty until step 3.
+- Tests: `cd doctor_backend && ../../.venv/bin/python -m unittest` (fictional text, the organizers' note and a mocked Cohere call).
+- The earlier Doctor screen is still in `components/doctor.tsx` and `/api/doctor`, no longer routed. The sections below describe it, including its stricter rules for loading a model.
+
 ## Offline local preview
 
 From the repo root:

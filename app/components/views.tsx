@@ -6,7 +6,7 @@ import { Assistant, Medications, Observations, PatientOverview, RiskSummary } fr
 import { useDemo } from "./demo-state";
 import { patient } from "../lib/fixture";
 
-export { Doctor } from "./doctor";
+export { Doctor } from "./doctor-plan";
 
 export function Nurse() {
   const { addObservation } = useDemo();

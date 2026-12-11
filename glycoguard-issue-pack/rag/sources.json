@@ -1,0 +1,18 @@
+[
+  {"id": "hypoglycemia",
+   "title": "Hypoglycemia in Adults (Diabetes Canada, Chapter 14)",
+   "url": "https://guidelines.diabetes.ca/cpg/chapter-14-2023-update",
+   "file": "docs/guidelines/hypoglycemia"},
+  {"id": "in-hospital",
+   "title": "In-Hospital Management of Diabetes (Diabetes Canada, Chapter 16)",
+   "url": "https://guidelines.diabetes.ca/cpg/chapter16",
+   "file": "docs/guidelines/in-hospital"},
+  {"id": "type-1",
+   "title": "Glycemic Management in Adults With Type 1 Diabetes (Diabetes Canada, Chapter 12)",
+   "url": "https://guidelines.diabetes.ca/cpg/chapter12",
+   "file": "docs/guidelines/type-1"},
+  {"id": "type-2",
+   "title": "Pharmacologic Glycemic Management of Type 2 Diabetes in Adults: 2024 Update (Diabetes Canada, Chapter 13)",
+   "url": "https://www.diabetes.ca/chapter-13-2024-update",
+   "file": "docs/guidelines/type-2"}
+]

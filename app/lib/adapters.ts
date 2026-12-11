@@ -1,4 +1,4 @@
-import type { DoctorEvent, DoctorIntake } from "./contracts";
+import type { DoctorEvent, DoctorIntake, Draft, NoteReading, Plan, PlanEvent } from "./contracts";
 
 const wait = () => new Promise<void>((resolve) => setTimeout(resolve, 650));
 
@@ -56,4 +56,30 @@ export async function runDoctorWorkflow(
   } finally {
     await reader.cancel();
   }
+}
+
+// Plan flow: the note goes to extract_note(), then predict(), and comes back as a reading and an unsigned plan.
+export async function draftPlan(note: string, signal: AbortSignal): Promise<Draft> {
+  const response = await fetch("/api/plan?step=plan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note }),
+    signal
+  });
+  const text = await response.text();
+  let reading: NoteReading | null = null;
+  let plan: Plan | null = null;
+  let error = "";
+  try {
+    for (const line of text.split("\n").filter(Boolean)) {
+      const event = JSON.parse(line) as PlanEvent;
+      if ("error" in event) error = event.error;
+      else if ("extraction" in event) reading = event;
+      else if ("plan" in event) plan = event.plan;
+    }
+  } catch {
+    throw new Error("The note could not be read.");
+  }
+  if (!reading) throw new Error(error || "The note could not be read.");
+  return { reading, plan, planError: plan ? "" : error || "The risk could not be worked out." };
 }

@@ -1,0 +1,59 @@
+{
+ "patient": {
+  "id": "gupta",
+  "name": "Mrs. Gupta",
+  "bed": "4",
+  "age": 72
+ },
+ "risk": {
+  "probability": 0.0588,
+  "times_ward_average": 2.35,
+  "tier": "high",
+  "reasons": [
+   {
+    "label": "Admission glucose 4.3",
+    "direction": "raises"
+   },
+   {
+    "label": "Respiratory rate 24",
+    "direction": "raises"
+   },
+   {
+    "label": "On insulin",
+    "direction": "raises"
+   }
+  ],
+  "imputed": [
+   "sex (coding unconfirmed)",
+   "urea"
+  ],
+  "insulin_what_if": {
+   "continued": 0.0588,
+   "held": 0.0509
+  }
+ },
+ "facts": {
+  "egfr": 19,
+  "aki": true,
+  "eating_less": true,
+  "acutely_ill": true,
+  "admission_glucose": 4.3,
+  "diabetes_type": 2,
+  "missing": [
+   "urea"
+  ]
+ },
+ "medicines": [],
+ "testing": {
+  "extra_checks": [
+   "23:30",
+   "02:30"
+  ],
+  "protocol_on": true
+ },
+ "signed": {
+  "by": null,
+  "at": null
+ },
+ "events": []
+}
