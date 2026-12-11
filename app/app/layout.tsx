@@ -6,7 +6,7 @@ import { DemoProvider } from "../components/demo-state";
 import { productName } from "../lib/fixture";
 import "./globals.css";
 
-export const metadata: Metadata = { title: productName, description: "Inpatient diabetes research prototype" };
+export const metadata: Metadata = { title: productName, description: "Clinical workspace for inpatient diabetes care research" };
 // The typeface of the team's Claude design. Next downloads it once and serves it locally.
 const plex = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex", display: "swap" });
 
