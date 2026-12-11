@@ -33,10 +33,10 @@ export function Workspace({ role }: { role: Role }) {
       {role !== "nurse" && <aside className={styles.notice}><strong>Research prototype</strong> · Synthetic data only · Clinician review required</aside>}
       <main>
         {role === "admin" ? <Admin /> : loaded ? <>
-          {(role === "nurse" || role === "patient") && <div className="page-title">
-            {role === "patient" && <div className="eyebrow">Your hospital stay</div>}
-            <h1>{role === "nurse" ? "Bedside monitoring" : "How are you feeling?"}</h1>
-            <p>{role === "nurse" ? "Signed plans, bedside reports, glucose readings and actions." : "Tell your nurse about anything you feel now."}</p>
+          {/* The patient screen draws its own greeting, so it can switch language (issue #25). */}
+          {role === "nurse" && <div className="page-title">
+            <h1>Bedside monitoring</h1>
+            <p>Signed plans, bedside reports, glucose readings and actions.</p>
           </div>}
           {role === "doctor" ? <Doctor /> : role === "nurse" ? <Nurse /> : <PatientView />}
         </> : <section className={styles.empty}>

@@ -2,12 +2,20 @@
 
 import { createContext, useContext, useRef, useState } from "react";
 import { draftPlan, mockAssistant, runDoctorWorkflow } from "../lib/adapters";
-import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Draft, Evidence, SymptomReport } from "../lib/contracts";
+import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Draft, Evidence, SymptomId, SymptomReport } from "../lib/contracts";
 import { admission, patient } from "../lib/fixture";
 import { processReportText, type PatientMode } from "../lib/patient-api";
 
 export type ReportDraft = Pick<SymptomReport, "reporter" | "tapped" | "ateLastMeal"> & {
   text: { original: string; language: "en" | "hi"; input: "typed" | "spoken" } | null;
+  // Cards the AI ticked from the patient's speech before sending and the patient kept, with their quotes.
+  matched?: SymptomReport["matched"];
+  other?: SymptomReport["other"];
+  notes?: string[];
+  // False when those ticks already cover the words, so nothing more is matched after sending.
+  matchAfterSend?: boolean;
+  // Cards the patient unticked. Matching after sending never adds them back.
+  rejected?: SymptomId[];
 };
 
 // The nurse view reads reports from the plan server (issue #8). The patient page posts each report
@@ -75,29 +83,38 @@ function useDemoState(guptaNote: string) {
   // Then, if there are words, translation and matching fill in the rest of the same report.
   function submitSymptomReport(draft: ReportDraft): SymptomReport {
     const run = generation.current;
+    const { matched = [], other = [], notes = [], matchAfterSend = true, rejected = [], ...base } = draft;
+    const text = base.text;
+    const pending = Boolean(text && matchAfterSend);
     const report: SymptomReport = {
-      ...draft, id: crypto.randomUUID(), time: new Date().toISOString(),
-      text: draft.text && { ...draft.text, english: draft.text.language === "en" ? draft.text.original : null },
-      matched: [], other: [], ai: draft.text ? "pending" : "done", notes: []
+      ...base, id: crypto.randomUUID(), time: new Date().toISOString(),
+      text: text && { ...text, english: text.language === "en" ? text.original : null },
+      matched, other, notes, ai: pending ? "pending" : "done"
     };
     setReports((previous) => [report, ...previous]);
     const posted = signedPatientId().then((patientId) => postReportEvent("symptom_report", report, patientId).then((eventId) => ({ patientId, eventId })));
-    const text = draft.text;
-    if (text) {
-      processReportText(patientMode, text.original, text.language, draft.reporter, draft.tapped).then((result) => {
+    // Applies the AI result to the browser copy and sends the same change to the plan server as an amend.
+    const settle = (change: (current: SymptomReport) => SymptomReport) => {
+      updateReport(report.id, change);
+      void posted.then(({ patientId, eventId }) => eventId && postReportEvent("amend", { id: eventId, detail: change(report) }, patientId));
+    };
+    if (text && pending) {
+      processReportText(patientMode, text.original, text.language, base.reporter, base.tapped).then((result) => {
         if (run !== generation.current) return;
-        const done = (current: SymptomReport): SymptomReport => ({
+        // Keep the cards the patient confirmed, add new matches, and never bring back a card they unticked.
+        const kept = new Set(matched.map((item) => item.symptom));
+        const added = result.matched.filter((item) => !kept.has(item.symptom) && !rejected.includes(item.symptom));
+        const quotes = new Set(other.map((item) => item.quote.toLowerCase()));
+        settle((current) => ({
           ...current, text: current.text && { ...current.text, english: result.english },
-          matched: result.matched, other: result.other, notes: result.notes, ai: "done"
-        });
-        updateReport(report.id, done);
-        void posted.then(({ patientId, eventId }) => eventId && postReportEvent("amend", { id: eventId, detail: done(report) }, patientId));
+          matched: [...matched, ...added],
+          other: [...other, ...result.other.filter((item) => !quotes.has(item.quote.toLowerCase()))],
+          notes: [...notes, ...result.notes.filter((note) => !notes.includes(note))], ai: "done"
+        }));
       }, (failure: unknown) => {
         if (run !== generation.current) return;
         const message = failure instanceof Error ? failure.message : "The patient AI step is unavailable.";
-        const failed = (current: SymptomReport): SymptomReport => ({ ...current, ai: "failed", notes: [message] });
-        updateReport(report.id, failed);
-        void posted.then(({ patientId, eventId }) => eventId && postReportEvent("amend", { id: eventId, detail: failed(report) }, patientId));
+        settle((current) => ({ ...current, ai: "failed", notes: [...(current.notes ?? []), message] }));
       });
     }
     return report;
