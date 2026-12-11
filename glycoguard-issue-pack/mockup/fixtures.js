@@ -34,11 +34,11 @@ window.Fixtures = {
 
   // Invented, already-signed patients for the nurse list (issue X1). rank = position by risk, 1 is highest.
   ward: [
-    { id: 'okafor', bed: '9', name: 'Mr. Okafor', tier: 'high', rank: 1, why: 'Insulin and gliclazide. Barely eating.', signed: true, extra_checks: ['23:30', '02:30'] },
-    { id: 'tremblay', bed: '2', name: 'Ms. Tremblay', tier: 'high', rank: 3, why: 'Type 1. Insulin restarted today.', signed: true, extra_checks: ['23:30', '02:30'] },
-    { id: 'chen', bed: '7', name: 'Mrs. Chen', tier: 'routine', rank: 4, why: 'Long-acting insulin. Fasting for surgery.', signed: true, extra_checks: [] },
-    { id: 'singh', bed: '11', name: 'Mr. Singh', tier: 'routine', rank: 5, why: 'Gliclazide.', signed: true, extra_checks: [] },
-    { id: 'rossi', bed: '1', name: 'Mr. Rossi', tier: 'routine', rank: 6, why: 'Metformin only.', signed: true, extra_checks: [] }
+    { id: 'okafor', bed: '9', name: 'Mr. Okafor', tier: 'high', rank: 1, why: 'Insulin and gliclazide. Barely eating.', classes: ['insulin_basal', 'sulfonylurea'], signed: true, extra_checks: ['23:30', '02:30'] },
+    { id: 'tremblay', bed: '2', name: 'Ms. Tremblay', tier: 'high', rank: 3, why: 'Type 1. Insulin restarted today.', classes: ['insulin_basal', 'insulin_other'], signed: true, extra_checks: ['23:30', '02:30'] },
+    { id: 'chen', bed: '7', name: 'Mrs. Chen', tier: 'routine', rank: 4, why: 'Long-acting insulin. Fasting for surgery.', classes: ['insulin_basal'], signed: true, extra_checks: [] },
+    { id: 'singh', bed: '11', name: 'Mr. Singh', tier: 'routine', rank: 5, why: 'Gliclazide.', classes: ['sulfonylurea'], signed: true, extra_checks: [] },
+    { id: 'rossi', bed: '1', name: 'Mr. Rossi', tier: 'routine', rank: 6, why: 'Metformin only.', classes: ['metformin'], signed: true, extra_checks: [] }
   ],
   guptaOnWard: { rank: 2, why: 'On insulin. Kidneys worse. Eating less.' }
 };

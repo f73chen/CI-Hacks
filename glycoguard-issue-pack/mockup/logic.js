@@ -155,6 +155,15 @@
       overbooked: need > have ? { needed_minutes: need, available_minutes: have } : null };
   }
 
-  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, doseFor: doseFor, rankQueue: rankQueue, tierFor: tierFor, capChecks: capChecks, extraChecksFor: extraChecksFor, CONFIG: CONFIG, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
+  /* The symptom card goes to every signed patient on insulin or a sulfonylurea, whatever their tier.
+     classes: the drug classes of the patient's diabetes medicines (the `cls` values). */
+  function getsCard(p) {
+    return !!p.signed && (p.classes || []).some(function (c) { return isInsulin(c) || c === 'sulfonylurea'; });
+  }
+  function cardPatients(patients) {
+    return patients.filter(getsCard).sort(function (a, b) { return Number(a.bed) - Number(b.bed); });
+  }
+
+  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, doseFor: doseFor, rankQueue: rankQueue, getsCard: getsCard, cardPatients: cardPatients, tierFor: tierFor, capChecks: capChecks, extraChecksFor: extraChecksFor, CONFIG: CONFIG, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

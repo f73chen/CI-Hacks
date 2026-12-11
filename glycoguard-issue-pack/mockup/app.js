@@ -14,6 +14,7 @@
   let S = fresh();
   try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.step) S = Object.assign(fresh(), saved, { loading: false }); } catch (e) {}
   let readingDraft = '';
+  let cardFor = null;                                  // which patient's bedside card this screen shows
   const chan = 'BroadcastChannel' in window ? new BroadcastChannel(KEY) : null;
   if (chan) chan.onmessage = (e) => { S = e.data; render(); };
 
@@ -65,7 +66,8 @@
   function patients() {
     const list = Fixtures.ward.slice();
     if (S.extract) list.push({ id: GUPTA, bed: S.extract.patient.bed, name: S.extract.patient.name, tier: tier(),
-      rank: Fixtures.guptaOnWard.rank, why: Fixtures.guptaOnWard.why, signed: !!S.signedAt, extra_checks: extraChecks() });
+      rank: Fixtures.guptaOnWard.rank, why: Fixtures.guptaOnWard.why, signed: !!S.signedAt, extra_checks: extraChecks(),
+      classes: (S.extract.home_meds || []).map((m) => m.cls) });
     return list;
   }
   const queue = () => Logic.rankQueue(patients(), S.events, { nurses: S.nurses });
@@ -98,15 +100,15 @@
       set(S.signedAt ? { draft: false, review: S.review === 'no' ? 'resigned' : S.review } : { signedAt: '19:42', clock: '19:45', draft: false });
     },
     review(v) { set({ review: v, draft: v === 'no' }); },
-    symptom(id) { if (!queue().rows.find((r) => r.p.id === GUPTA).symptoms.includes(id)) addEvent(GUPTA, 'symptom', id); },
-    call() { addEvent(GUPTA, 'call'); },
-    cancelCall() { addEvent(GUPTA, 'cancel_call'); },
+    symptom(id) { const r = cardRow(); if (r && !r.symptoms.includes(id)) addEvent(r.p.id, 'symptom', id); },
+    call() { const r = cardRow(); if (r) addEvent(r.p.id, 'call'); },
+    cancelCall() { const r = cardRow(); if (r) addEvent(r.p.id, 'cancel_call'); },
     ack(id) { addEvent(id, 'ack'); },
     saveReading(id) { if (String(readingDraft).trim()) { const v = readingDraft; readingDraft = ''; addEvent(id, 'reading', v); } },
     addCheck(id) { addEvent(id, 'nurse_flag'); },
     removeCheck(id) { addEvent(id, 'remove_flag'); },
     nurses(d) { set({ nurses: Math.max(1, Math.min(6, S.nurses + Number(d))) }); },
-    reset() { readingDraft = ''; set(fresh()); },
+    reset() { readingDraft = ''; cardFor = null; set(fresh()); },
     listen() {
       try {
         const u = new SpeechSynthesisUtterance('We are watching your sugar tonight. If you feel shaky, sweaty, very hungry, confused, or your heart is pounding, tap the picture. To call your nurse, press the big button.');
@@ -220,7 +222,7 @@
         <div class="card tile"><span class="muted">Extra checks ordered tonight</span><b class="big-n">${q.extraChecks}</b><span class="muted">for ${q.highPatients} high-risk patients, signed by their doctors</span></div>
         <div class="card tile"><span class="muted">Checks added by nurses</span><b class="big-n">${q.addedChecks}</b><span class="muted">each one stays flagged until removed</span></div>
         <div class="card tile"><span class="muted">Nurses on shift</span><div class="row"><button class="btn sq" data-act="nurses" data-arg="-1" aria-label="One fewer nurse">−</button><b class="big-n">${S.nurses}</b><button class="btn sq" data-act="nurses" data-arg="1" aria-label="One more nurse">+</button></div><span class="muted">a quiet shift never adds checks</span></div>
-        <div class="card tile grow"><span class="muted">How the list works</span><span>Patients are ranked by risk. Extra checks go to those at [5]% risk or above, at most [2] a night each.</span></div>
+        <div class="card tile grow"><span class="muted">How the list works</span><span>Patients are ranked by risk. Extra checks go to those at ${Logic.CONFIG.EXTRA_CHECK_CUTOFF * 100}% risk or above, at most ${Logic.CONFIG.MAX_EXTRA_CHECKS_PER_NIGHT} a night each.</span></div>
       </div>
       ${q.overbooked ? `<div class="banner"><b>The shift is over capacity.</b> Extra checks need ${q.overbooked.needed_minutes} minutes and the shift has ${q.overbooked.available_minutes}. Nothing has been dropped. Tell the charge nurse.</div>` : ''}
       ${lowRow && S.protocolOn ? `<div class="protocol"><div><div class="cap light">Bed ${esc(lowRow.p.bed)} · reading ${esc(lowRow.reading.detail)} at ${esc(lowRow.reading.at)} · low</div>
@@ -243,13 +245,24 @@
     sound: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 9a4 4 0 010 6"/>'
   };
   const svg = (k, n) => `<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+  /* One card for every signed patient on insulin or a sulfonylurea. Each screen shows one of them:
+     the one chosen on this screen, else Mrs. Gupta once her plan is signed, else the lowest bed. */
+  function cardRows() {
+    const rows = queue().rows;
+    return Logic.cardPatients(rows.map((r) => r.p)).map((p) => rows.find((r) => r.p.id === p.id));
+  }
+  function cardRow() {
+    const rows = cardRows();
+    return rows.find((r) => r.p.id === cardFor) || rows.find((r) => r.p.id === GUPTA) || rows[0] || null;
+  }
   function bedside() {
-    if (!S.signedAt) return `<div class="phone empty"><div class="q">Nothing here yet</div><p>The bedside card appears after the doctor signs the plan. Every patient on insulin or a sulfonylurea gets one.</p></div>`;
-    const r = queue().rows.find((z) => z.p.id === GUPTA);
-    return `<div class="phone">
-      <div class="row between"><b>${esc(S.extract.patient.name)} · Bed ${esc(S.extract.patient.bed)}</b><button class="btn pillbtn" data-act="listen">${svg('sound', 24)}Listen</button></div>
+    const rows = cardRows(), r = cardRow();
+    if (!r) return `<div class="phone empty"><div class="q">Nothing here yet</div><p>The bedside card appears after the doctor signs the plan. Every patient on insulin or a sulfonylurea gets one.</p></div>`;
+    return `<div class="row cardpick"><label class="lab" for="cardfor">This tablet is at</label><select id="cardfor" data-input="cardFor">${rows.map((z) => `<option value="${esc(z.p.id)}" ${z.p.id === r.p.id ? 'selected' : ''}>Bed ${esc(z.p.bed)} · ${esc(z.p.name)}</option>`).join('')}</select></div>
+    <div class="phone">
+      <div class="row between"><b>${esc(r.p.name)} · Bed ${esc(r.p.bed)}</b><button class="btn pillbtn" data-act="listen">${svg('sound', 24)}Listen</button></div>
       <h1 class="ph">We are watching your sugar tonight</h1>
-      <div>${S.night ? 'Your next check is at 7:30 am, before breakfast. A small finger prick.' : extraChecks().length ? 'Next checks: 11:30 pm and 2:30 am. A small finger prick. We may wake you.' : 'We check your sugar before meals and at bedtime. A small finger prick.'}</div>
+      <div>${S.night ? 'Your next check is at 7:30 am, before breakfast. A small finger prick.' : (r.p.extra_checks || []).length ? 'Next checks: 11:30 pm and 2:30 am. A small finger prick. We may wake you.' : 'We check your sugar before meals and at bedtime. A small finger prick.'}</div>
       <div class="q small">Feel any of these? Tap it.</div>
       <div class="grid2">${SYMPTOMS.map((s) => `<button class="tilebtn ${r.symptoms.includes(s[0]) ? 'on' : ''}" aria-pressed="${r.symptoms.includes(s[0])}" data-act="symptom" data-arg="${s[0]}">${svg(s[0], 32)}${s[1]}</button>`).join('')}</div>
       <div class="told">${r.symptoms.length ? 'Your nurse can see this and will check your sugar sooner.' : 'Tapping a picture tells your nurse. It does not call them.'}</div>
@@ -281,6 +294,7 @@
     if (k === 'dose') set({ doses: Object.assign({}, S.doses, { [e.target.dataset.key]: e.target.value }), draft: !!S.signedAt });
     if (k === 'reading') readingDraft = e.target.value;
   });
+  document.addEventListener('change', (e) => { if (e.target.dataset.input === 'cardFor') { cardFor = e.target.value; render(); } });
   window.addEventListener('hashchange', render);
   render();
 

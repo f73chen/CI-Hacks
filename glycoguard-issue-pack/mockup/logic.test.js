@@ -68,4 +68,16 @@ q = L.rankQueue(many, []);
 assert.deepEqual(q.rows.find((r) => r.p.id === 'okafor').p.extra_checks, ['21:00', '23:30']); assert.equal(q.extraChecks, 4);
 assert.equal(L.rankQueue(many, [], { maxExtraChecks: 1 }).extraChecks, 2);
 assert.equal(many.find((p) => p.id === 'okafor').extra_checks.length, 4);                // the plan itself is not changed
+
+// a bedside card for every signed patient on insulin or a sulfonylurea, whatever the tier
+assert.equal(L.getsCard({ signed: true, tier: 'routine', classes: ['insulin_basal'] }), true);
+assert.equal(L.getsCard({ signed: true, tier: 'routine', classes: ['metformin', 'insulin_other'] }), true);
+assert.equal(L.getsCard({ signed: true, tier: 'routine', classes: ['sulfonylurea'] }), true);
+assert.equal(L.getsCard({ signed: true, tier: 'high', classes: ['metformin', 'sglt2', 'dpp4'] }), false);   // high tier alone is not enough
+assert.equal(L.getsCard({ signed: false, tier: 'high', classes: ['insulin_basal'] }), false);                // nothing before the doctor signs
+assert.equal(L.getsCard({ signed: true }), false);
+assert.deepEqual(L.cardPatients([
+  { id: 'a', bed: '11', signed: true, classes: ['sulfonylurea'] }, { id: 'b', bed: '2', signed: true, classes: ['insulin_basal'] },
+  { id: 'c', bed: '1', signed: true, classes: ['metformin'] }, { id: 'd', bed: '4', signed: false, classes: ['insulin_basal'] }
+]).map((p) => p.id), ['b', 'a']);
 console.log('logic.js: all checks passed');
