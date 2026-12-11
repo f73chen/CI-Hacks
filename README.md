@@ -2,6 +2,39 @@
 
 The team repo for the Canada-India AI Hackathon, Dec 10 to 11, 2026, at Cohere in Toronto.
 
+## Run the demo
+
+The demo is the three-view mock-up in [glycoguard-issue-pack/](glycoguard-issue-pack/), served by a small Python server. The Doctor view runs on real code: it reads the note, scores the risk, applies the medicine rules, and looks up the guideline sections. Do the [Setup](#setup) below once, then:
+
+```sh
+cd glycoguard-issue-pack
+../.venv/bin/python server.py        # Windows: ..\.venv\Scripts\python server.py
+```
+
+Open http://localhost:8000/ and press "Read note and build plan". If the port is taken, start it with `PORT=8001` in front.
+
+The Gupta note works with no key, because its reading is saved. Two things are optional:
+
+- **Guideline sections in each "Why" dropdown.** Build the search index once. It downloads the four Diabetes Canada chapters to your laptop and isn't in git.
+
+  ```sh
+  cd glycoguard-issue-pack
+  ../.venv/bin/pip install beautifulsoup4
+  ../.venv/bin/python -m rag.build_index               # with Cohere: needs a working CO_API_KEY
+  RAG_FAKE=1 ../.venv/bin/python -m rag.build_index    # or offline word matching, no key
+  ```
+
+- **Reading a note other than Mrs. Gupta's.** Start the server from a terminal where `CO_API_KEY` is set. While a key isn't working, `GROQ_API_KEY` is a temporary stand-in. Switch back to Cohere before judging. Only the organizers' synthetic notes or made-up text, never anything from HDN.
+
+Run the tests:
+
+```sh
+cd app/doctor_backend && ../../.venv/bin/python -m unittest
+cd ../../glycoguard-issue-pack && ../.venv/bin/python -m unittest tests.test_server && node mockup/logic.test.js
+```
+
+To put it on Vercel, run `npx vercel` from the repo root and keep the root directory as `./`. Guideline search is off there, because the index isn't uploaded.
+
 ## Start here
 
 New to the repo? Read the [pre-kickoff orientation](docs/research/pre-kickoff-orientation.md) first. It takes about 5 minutes and covers what the team is building, what's known so far, and what the team needs to decide.
