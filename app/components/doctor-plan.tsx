@@ -3,15 +3,31 @@
 import { useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 import { useDemo } from "./demo-state";
+import styles from "./doctor-plan.module.css";
 import type { HomeMed, NoteFacts, NoteReading, Plan } from "../lib/contracts";
 
 const sources = { fixture: "Saved example", saved: "Saved result", live: "Read by Cohere" };
 const medFlags = ["med_insulin", "med_sulfonylurea"];
 const canCauseLow = ["insulin_basal", "insulin_other", "sulfonylurea"];
 
-// The doctor's screen in the plan flow (issue pack D2). Layout follows the Claude design's Doctor board.
-// Built so far: read the note, then the risk. Medicine suggestions, testing and Sign come next.
+// Where the current doctor view runs: glycoguard-issue-pack/server.py, which serves the plan flow with
+// medicine suggestions, guideline sources and Sign. Set NEXT_PUBLIC_DOCTOR_VIEW_URL to its address
+// (a hosted copy, or another port), or to "off" to show the older note-and-risk screen below instead.
+const doctorView = process.env.NEXT_PUBLIC_DOCTOR_VIEW_URL ?? "http://localhost:8000/";
+
+// The doctor's screen. One doctor view for the whole product: this page shows the plan server's.
 export function Doctor() {
+  if (doctorView === "off") return <NoteAndRisk />;
+  const address = doctorView.endsWith("/") ? doctorView : `${doctorView}/`;
+  return <div className={styles.wrap}>
+    <p className={styles.where}>Doctor view from the plan server at {address}. If it is blank, start it with <code>python server.py</code> in
+      glycoguard-issue-pack. <a href={address} target="_blank" rel="noreferrer">Open in its own tab</a></p>
+    <iframe className={styles.frame} title="Doctor admission plan" src={`${address}?embed=1`} />
+  </div>;
+}
+
+// The earlier screen in the plan flow (issue pack D2): read the note, then the risk. Kept for NEXT_PUBLIC_DOCTOR_VIEW_URL=off.
+function NoteAndRisk() {
   const { note, setNote, readNote, reading, plan, planError, noteChanged, noteStatus: { pending, error } } = useDemo();
   const [showNote, setShowNote] = useState(false);
   const facts = reading?.extraction.facts;
@@ -38,7 +54,7 @@ export function Doctor() {
         onChange={(event) => setNote(event.target.value)} />
       <div className="dv-note-foot">
         <button className="dv-go" disabled={pending || !note.trim()}>{pending ? "Reading…" : reading ? "Read again" : "Read note"}</button>
-        {pending && <span className="dv-muted dv-late" role="status">A new note can take a minute.</span>}
+        {pending && <span className={`dv-muted ${styles.late}`} role="status">A new note can take a minute.</span>}
         {noteChanged && !pending && <span className="dv-muted" role="status">The note changed. Read it again.</span>}
       </div>
       {error && <p className="dv-notice" role="alert">{error}</p>}

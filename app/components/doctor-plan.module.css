@@ -1,0 +1,13 @@
+/* Local to doctor-plan.tsx. */
+
+/* The plan server's doctor view, shown in place. */
+.wrap { display: flex; flex-direction: column; gap: 8px; margin: 24px 0 32px; }
+.where { font-size: 14px; line-height: 20px; color: var(--muted); }
+.where a { color: var(--teal); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.where code { font-family: inherit; font-weight: 600; color: var(--body); }
+.frame { width: 100%; height: calc(100vh - 180px); min-height: 640px; border: 0; background: transparent; }
+
+/* "A new note can take a minute." appears only once the wait is noticeable. This was .dv-late in globals.css. */
+.late { animation: late .2s 1.5s both; }
+@keyframes late { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .late { animation: none; } }
