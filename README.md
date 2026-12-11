@@ -4,14 +4,36 @@ The team repo for the Canada-India AI Hackathon, Dec 10 to 11, 2026, at Cohere i
 
 ## Run the demo
 
-The demo is the three-view mock-up in [glycoguard-issue-pack/](glycoguard-issue-pack/), served by a small Python server. The Doctor view runs on real code: it reads the note, scores the risk, applies the medicine rules, and looks up the guideline sections. Do the [Setup](#setup) below once, then:
+The demo is the mock-up in [glycoguard-issue-pack/](glycoguard-issue-pack/), served by a small Python server. The Doctor view runs on real code: it reads the note, scores the risk, applies the medicine rules, and looks up the guideline sections. Do the [Setup](#setup) below once.
+
+There are two branches:
+
+| Branch | What you see |
+|---|---|
+| `main` | The doctor view only |
+| `nurse-view` | The doctor view, the nurse list and the bedside card |
+
+**Doctor view (`main`):**
 
 ```sh
+git checkout main
 cd glycoguard-issue-pack
 ../.venv/bin/python server.py        # Windows: ..\.venv\Scripts\python server.py
 ```
 
-Open http://localhost:8000/ and press "Read note and build plan". If the port is taken, start it with `PORT=8001` in front.
+**All three views (`nurse-view`):**
+
+```sh
+git checkout nurse-view
+cd glycoguard-issue-pack
+../.venv/bin/python server.py        # Windows: ..\.venv\Scripts\python server.py
+```
+
+Either way, open http://localhost:8000/ and press "Read note and build plan". On `nurse-view`, the tabs at the top switch between Doctor, Nurse, Bedside and All three. If the port is taken, start it with `PORT=8001` in front. After switching branches, stop the server (Ctrl+C), start it again and reload the page.
+
+To open the nurse list or the bedside card on a phone or a second laptop on the same wifi, start the server with `HOST=0.0.0.0` in front and open `http://<this laptop's address>:8000/` there. The screens stay in step through the server, and restarting it clears the plan.
+
+Building your own nurse or bedside screen? [docs/nurse-handoff.md](docs/nurse-handoff.md) has what the doctor view publishes (`GET /api/plans`) and how to send events back (`POST /api/event`). Both work on either branch.
 
 The Gupta note works with no key, because its reading is saved. Two things are optional:
 
@@ -24,7 +46,7 @@ The Gupta note works with no key, because its reading is saved. Two things are o
   RAG_FAKE=1 ../.venv/bin/python -m rag.build_index    # or offline word matching, no key
   ```
 
-- **Reading a note other than Mrs. Gupta's.** Start the server from a terminal where `CO_API_KEY` is set. While a key isn't working, `GROQ_API_KEY` is a temporary stand-in. Switch back to Cohere before judging. Only the organizers' synthetic notes or made-up text, never anything from HDN.
+- **Reading a note other than Mrs. Gupta's.** Start the server from a terminal where `CO_API_KEY` is set. While a key isn't working, `GROQ_API_KEY` is a temporary stand-in for reading notes and for picking the guideline section. Switch back to Cohere before judging. Only the organizers' synthetic notes or made-up text, never anything from HDN.
 
 Run the tests:
 
