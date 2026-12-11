@@ -25,7 +25,9 @@
     .then((r) => { if (!r.ok) throw new Error(path + ' answered ' + r.status); return r.json(); });
   function adopt(res) {
     const mine = {}; LOCAL.forEach((k) => { mine[k] = S[k]; });
-    version = res.version; S = Object.assign(fresh(), res.state, mine); keep(); render();
+    version = res.version; S = Object.assign(fresh(), res.state, mine);
+    if (!S.noteText) S.pdfNote = null;                           // a reset from any screen also clears the "parse finished" line
+    keep(); render();
   }
   function send(path, body) {
     waiting++;
