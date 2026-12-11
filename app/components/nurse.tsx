@@ -21,7 +21,6 @@ const RECHECK_AFTER_LOW_MIN = 15;           // chapter 14: recheck 15 minutes af
 const MEAL_TIMES = ["07:30", "11:30", "17:00", "21:30"]; // placeholder routine checks: before meals and at bedtime
 const NURSE_TYPES: PlanEventType[] = ["reading", "given", "doctor_alert", "frequency"]; // the entries a nurse may correct
 const COLUMNS = 9;
-const RESET_PATCH = { events: [], night: false, clock: "19:40" };
 
 // ---- clock helpers (HH:MM on the demo clock) ------------------------------------------------------
 const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -288,7 +287,6 @@ export function Nurse() {
       </div>
     </section>
 
-    <DemoTool rows={rows} clock={clock} send={send} />
   </div>;
 }
 
@@ -621,105 +619,4 @@ function LogRow({ event, patient, clock, send }: { event: Applied; patient: stri
       </form>
     </td></tr>}
   </>;
-}
-
-// ---- demo tool: the clock and sample events, never a clinical value ------------------------------
-type PlaceKind = "reading" | "given" | "symptom_report" | "doctor_alert";
-
-function DemoTool({ rows, clock, send }: { rows: Row[]; clock: string; send: Send }) {
-  const clockAction = useAction(send);
-  const placeAction = useAction(send);
-  const resetAction = useAction(send);
-  const [newClock, setNewClock] = useState(clock);
-  const [patient, setPatient] = useState(rows[0]?.plan.patient.id ?? "");
-  const [kind, setKind] = useState<PlaceKind>("symptom_report");
-  const [value, setValue] = useState("4.6");
-  const [given, setGiven] = useState<GivenKind>("oral_glucose");
-  const [tapped, setTapped] = useState<SymptomId[]>(["trembling"]);
-  const toggle = (id: SymptomId) => setTapped((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
-  const [reason, setReason] = useState<AlertReason>("symptoms");
-  const [at, setAt] = useState("03:02");
-  const target = rows.find((row) => row.plan.patient.id === patient) ?? rows[0];
-
-  async function setClock(event: FormEvent) {
-    event.preventDefault();
-    if (!isTime(newClock)) return;
-    await clockAction.run({ patch: { clock: newClock, night: true } }, `Demo clock set to ${newClock}.`, "state");
-  }
-  async function place(event: FormEvent) {
-    event.preventDefault();
-    if (!target || !isTime(at) || (kind === "symptom_report" && tapped.length === 0)) return;
-    const id = target.plan.patient.id;
-    const payload = kind === "reading" ? { patient: id, type: "reading", detail: Number.parseFloat(value).toFixed(1), at }
-      : kind === "given" ? { patient: id, type: "given", detail: given, at }
-        : kind === "doctor_alert" ? { patient: id, type: "doctor_alert", detail: reason, at }
-          : { patient: id, type: "symptom_report", at, detail: {
-            id: `sample-${Date.now().toString(36)}`, time: new Date().toISOString(), reporter: "patient",
-            tapped: symptoms.map((item) => item.id).filter((id) => tapped.includes(id)),
-            text: null, matched: [], other: [], ateLastMeal: null, ai: "done"
-          } satisfies SymptomReport };
-    await placeAction.run(payload, `Placed at ${at} for ${target.plan.patient.name}.`);
-  }
-  async function reset() {
-    await resetAction.run({ patch: RESET_PATCH }, "Events cleared and the clock reset to 19:40. Signed plans are untouched.", "state");
-  }
-
-  return <details className={s.demo}>
-    <summary>Demo tool: set the clock, place a sample event, start over</summary>
-    <div className={s.demoBody}>
-      <form className={s.action} onSubmit={setClock}>
-        <h3 className={s.subHeading}>Demo clock</h3>
-        <div className={s.controls}>
-          <label className={s.field}>Time (HH:MM)<input value={newClock} onChange={(event) => setNewClock(event.target.value)} pattern="([01]\d|2[0-3]):[0-5]\d" required /></label>
-          <button className="secondary" disabled={clockAction.busy}>Set clock</button>
-        </div>
-        <Feedback note={clockAction.note} />
-      </form>
-
-      <form className={s.action} onSubmit={place}>
-        <h3 className={s.subHeading}>Place an event in time</h3>
-        <div className={s.controls}>
-          <label className={s.field}>Patient
-            <select value={target?.plan.patient.id ?? ""} onChange={(event) => setPatient(event.target.value)}>
-              {rows.map((row) => <option key={row.plan.patient.id} value={row.plan.patient.id}>{row.plan.patient.name}{row.plan.sample ? " (sample)" : ""}</option>)}
-            </select>
-          </label>
-          <label className={s.field}>Event
-            <select value={kind} onChange={(event) => setKind(event.target.value as PlaceKind)}>
-              <option value="symptom_report">Symptom report</option>
-              <option value="reading">Glucose reading</option>
-              <option value="given">Something given</option>
-              <option value="doctor_alert">Doctor alert</option>
-            </select>
-          </label>
-          {kind === "reading" && <label className={s.field}>Glucose, mmol/L<input type="number" min="0.1" max="50" step="0.1" value={value} onChange={(event) => setValue(event.target.value)} required /></label>}
-          {kind === "given" && <label className={s.field}>What
-            <select value={given} onChange={(event) => setGiven(event.target.value as GivenKind)}>
-              {(Object.keys(GIVEN_KINDS) as GivenKind[]).map((key) => <option key={key} value={key}>{GIVEN_KINDS[key]}</option>)}
-            </select>
-          </label>}
-          {kind === "symptom_report" && <fieldset className={s.symptomPick}>
-            <legend>Symptoms (one report)</legend>
-            {symptoms.map((item) => <label key={item.id}>
-              <input type="checkbox" checked={tapped.includes(item.id)} onChange={() => toggle(item.id)} /> {item.term}
-            </label>)}
-          </fieldset>}
-          {kind === "doctor_alert" && <label className={s.field}>Reason
-            <select value={reason} onChange={(event) => setReason(event.target.value as AlertReason)}>
-              {(Object.keys(ALERT_REASONS) as AlertReason[]).map((key) => <option key={key} value={key}>{ALERT_REASONS[key]}</option>)}
-            </select>
-          </label>}
-          <label className={s.field}>At (HH:MM)<input value={at} onChange={(event) => setAt(event.target.value)} pattern="([01]\d|2[0-3]):[0-5]\d" required /></label>
-          <button className="secondary" disabled={placeAction.busy || !target}>Place event</button>
-        </div>
-        <Feedback note={placeAction.note} />
-      </form>
-
-      <div className={s.action}>
-        <h3 className={s.subHeading}>Start over</h3>
-        <div className={s.controls}><button type="button" className="secondary" disabled={resetAction.busy} onClick={reset}>Clear events and reset the clock</button></div>
-        <Feedback note={resetAction.note} />
-      </div>
-    </div>
-  </details>;
 }
