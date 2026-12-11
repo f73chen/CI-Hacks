@@ -9,6 +9,7 @@ import {
   ALERT_REASONS, GIVEN_KINDS, MAX_CHECK_HOURS, MIN_CHECK_HOURS, describeHours, isAmend, isReport, parseFrequency,
   type AlertReason, type AmendDetail, type GivenKind, type PlanEvent, type PlanEventType, type PlansResponse, type SignedPlan
 } from "../lib/nurse-contracts";
+import { flagsFor, type Flag } from "../lib/nurse-rules";
 import s from "./nurse.module.css";
 
 // Nurse worklist (issue #8). One store: the plan server's signed plans and events, read through
@@ -112,6 +113,7 @@ type Row = {
   nextCheck: { at: string; why: string };
   reports: ReportView[];           // every report, newest first; the row shows the unacknowledged ones
   alert: { at: string; reason: string } | null;
+  flags: Flag[];                   // red labels from lib/nurse-rules.ts
 };
 
 function applyAmendments(events: PlanEvent[]): Applied[] {
@@ -189,11 +191,25 @@ function buildRow(plan: SignedPlan, allEvents: PlanEvent[], browserReports: Symp
   const lastAlert = [...active].reverse().find((event) => event.type === "doctor_alert");
   const alert = lastAlert ? { at: lastAlert.at, reason: ALERT_REASONS[text(lastAlert.detail) as AlertReason] ?? text(lastAlert.detail) } : null;
 
+  const waiting = reports.filter((item) => !item.acknowledged);
+  const before = readings.length > 1 ? readings[readings.length - 2] : undefined;
+  const previousLow = before && reading(before) < LOW_MMOL ? { value: reading(before), at: before.at } : null;
+  const eatingCode = lastMeal ? ({ meal_all: "all", meal_some: "some", meal_none: "none", npo: "npo" } as const)[text(lastMeal.detail) as "meal_all" | "meal_some" | "meal_none" | "npo"] ?? null
+    : reportedMeal ?? (facts?.eating_less ? "less" as const : null);
+  const flags = flagsFor({
+    lastGlucose: lastGlucose?.value ?? null,
+    lastGlucoseAt: lastGlucose?.at ?? null,
+    previousLow,
+    minutesBetweenLows: previousLow && last ? minutesBetween(previousLow.at, last.at) : null,
+    waitingSymptoms: waiting.flatMap((item) => [...new Set<SymptomId>([...item.report.tapped, ...item.report.matched.map((m) => m.symptom)])]),
+    onInsulinOrSulfonylurea: insulin || sulfonylurea,
+    eating: eatingCode
+  });
   return {
     plan, events,
     meds: insulin && sulfonylurea ? "Insulin and sulfonylurea" : insulin ? "Insulin" : sulfonylurea ? "Sulfonylurea" : "Neither",
     kidney: facts?.egfr != null ? `eGFR ${facts.egfr}` : "Not documented",
-    eating, lastGlucose, frequency, nextCheck, reports, alert
+    eating, lastGlucose, frequency, nextCheck, reports, alert, flags
   };
 }
 
@@ -201,12 +217,8 @@ const pending = (row: Row) => row.reports.filter((item) => !item.acknowledged);
 const score = (row: Row) => row.plan.risk?.probability ?? (row.plan.tier === "high" ? 0.5 : 0);
 
 function sortRows(rows: Row[]) {
-  return [...rows].sort((a, b) => {
-    const aPending = pending(a).length > 0 ? 1 : 0;
-    const bPending = pending(b).length > 0 ? 1 : 0;
-    if (aPending !== bPending) return bPending - aPending;
-    return score(b) - score(a);
-  });
+  const rank = (row: Row) => (row.flags.some((flag) => flag.level === "red") ? 4 : 0) + (row.flags.length ? 2 : 0) + (pending(row).length ? 1 : 0);
+  return [...rows].sort((a, b) => rank(b) - rank(a) || score(b) - score(a));
 }
 
 const reportTerms = (report: SymptomReport) => {
@@ -215,7 +227,8 @@ const reportTerms = (report: SymptomReport) => {
 };
 const reporterWord = (report: SymptomReport) => report.reporter === "family" ? "family" : report.reporter === "patient" ? "patient" : "reporter not given";
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
-const inHundred = (value: number) => `${Math.max(1, Math.round(value * 100))} in 100`;
+const TINT_FULL_AT = 0.15; // a score this high gets the full tint; the ward average is 0.025
+const riskTint = (value: number) => ({ background: `color-mix(in srgb, var(--warn) ${Math.round(Math.min(1, value / TINT_FULL_AT) * 45)}%, #fff)` });
 
 // ---- the page -----------------------------------------------------------------------------------
 export function Nurse() {
@@ -290,27 +303,26 @@ function WorklistRow({ row, clock, open, onOpen, send }: { row: Row; clock: stri
       <button type="button" className={s.rowOpen} onClick={onOpen} aria-expanded={open}>
         Bed {plan.patient.bed ?? "—"} · {plan.patient.name}{plan.patient.age !== null && `, ${plan.patient.age}`}
       </button>
-      <span className={s.meta}>
-        {plan.sample && <span>Sample</span>}
-        <span>Signed {plan.signed.at}</span>
+      {row.flags.length > 0 && <span className={s.flags}>{row.flags.map((flag) =>
+        <span className={flag.level === "red" ? s.flag : s.flagWarn} key={flag.label} title={`${flag.why} (${flag.source})`}>{flag.label}</span>)}</span>}
+      {(plan.changes_pending || row.alert) && <span className={s.meta}>
         {plan.changes_pending && <span className={s.warn}>Changes pending, unsigned</span>}
         {row.alert && <span>Doctor alerted {row.alert.at} · {row.alert.reason}</span>}
-      </span>
+      </span>}
     </td>
-    <td className={s.num}>
-      {risk != null ? <><strong>{percent(risk)}</strong> <span className={s.meta}>{inHundred(risk)} · {plan.tier === "high" ? "High" : "Routine"}</span></>
-        : <>{plan.tier === "high" ? "High" : "Routine"} <span className={s.meta}>score not published</span></>}
+    <td className={`${s.num} ${s.risk}`} style={risk != null ? riskTint(risk) : undefined}>
+      {risk != null ? <><strong>{percent(risk)}</strong> {plan.tier === "high" ? "High" : "Routine"}</> : plan.tier === "high" ? "High" : "Routine"}
     </td>
     <td>{row.meds}</td>
     <td className={s.num}>{row.kidney}</td>
-    <td>{row.eating.label}{row.eating.source && <span className={s.meta}>{row.eating.source}</span>}</td>
+    <td>{row.eating.label}</td>
     <td className={s.num}>
       {row.lastGlucose ? <>
-        <strong>{row.lastGlucose.value.toFixed(1)}</strong> mmol/L{row.lastGlucose.low && <span className={s.warnText}> · low</span>}
-        <span className={s.meta}>{row.lastGlucose.at ? `${row.lastGlucose.at} · ${ago(row.lastGlucose.at, clock)}` : "at admission"}</span>
+        <strong>{row.lastGlucose.value.toFixed(1)}</strong> mmol/L
+        {row.lastGlucose.at && <span className={s.meta}>{ago(row.lastGlucose.at, clock)}</span>}
       </> : "None recorded"}
     </td>
-    <td className={s.num}>{row.nextCheck.at}<span className={s.meta}>{row.nextCheck.why}</span></td>
+    <td className={s.num}>{row.nextCheck.at}</td>
     <td>{waiting.length ? <ReportsCell reports={waiting} patient={plan.patient.id} send={send} /> : <span className={s.quiet}>None waiting</span>}</td>
     <td><button type="button" className="secondary" onClick={onOpen} aria-expanded={open}>{open ? "Close" : "Open"}</button></td>
   </tr>;
@@ -326,20 +338,26 @@ function ReportsCell({ reports, patient, send }: { reports: ReportView[]; patien
     catch (problem) { setFailure(problem instanceof Error ? problem.message : "Could not acknowledge."); }
     finally { setBusy(false); }
   }
+  // One line for the patient: every symptom named across the waiting reports, once each, in chapter 14
+  // order, with the latest report's time. The quotes and the meal answer follow.
+  const ids = new Set<SymptomId>(reports.flatMap(({ report }) => [...report.tapped, ...report.matched.map((item) => item.symptom)]));
+  const terms = symptoms.filter((item) => ids.has(item.id)).map((item) => item.term);
+  const latest = reports[0];
+  const quotes = reports.flatMap(({ report }) => report.text ? [report.text.english ?? report.text.original] : []);
+  const others = reports.flatMap(({ report }) => report.other.map((other) => other.quote));
+  const meal = reports.find(({ report }) => report.ateLastMeal !== null)?.report.ateLastMeal ?? null;
   return <div className={s.reports}>
-    {reports.map(({ report, at }) => {
-      const terms = reportTerms(report);
-      return <div className={s.report} key={report.id}>
-        <span>
-          <strong>{terms.length ? terms.join(", ") : report.text ? "Message only" : report.ateLastMeal ? "Meal answer only" : "No symptoms"}</strong>
-          {` · ${at}`}
-          {report.ai === "pending" && " · matching words…"}
-          {report.ai === "failed" && " · taps and words only"}
-        </span>
-        {report.text && <span className={s.quote}>“{report.text.english ?? report.text.original}”</span>}
-        {report.other.length > 0 && <span className={s.meta}>Also: {report.other.map((other) => `“${other.quote}”`).join(", ")}</span>}
-      </div>;
-    })}
+    <div className={s.report}>
+      <span>
+        <strong>{terms.length ? terms.join(", ") : quotes.length ? "Message only" : meal ? "Meal answer only" : "No symptoms"}</strong>
+        {` · ${latest.at}`}
+        {reports.some(({ report }) => report.ai === "pending") && " · matching words…"}
+        {reports.some(({ report }) => report.ai === "failed") && " · taps and words only"}
+      </span>
+      {[...new Set(quotes)].map((quote) => <span className={s.quote} key={quote}>“{quote}”</span>)}
+      {others.length > 0 && <span className={s.meta}>Also: {[...new Set(others)].map((quote) => `“${quote}”`).join(", ")}</span>}
+      {meal && <span className={s.meta}>Ate {meal} of last meal</span>}
+    </div>
     <button type="button" className={s.small} onClick={acknowledge} disabled={busy}>{busy ? "Saving…" : "Acknowledge"}</button>
     {failure && <span className={s.warnText} role="alert">{failure}</span>}
   </div>;

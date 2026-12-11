@@ -10,6 +10,33 @@ export type ReportDraft = Pick<SymptomReport, "reporter" | "tapped" | "ateLastMe
   text: { original: string; language: "en" | "hi"; input: "typed" | "spoken" } | null;
 };
 
+// The nurse view reads reports from the plan server (issue #8). The patient page posts each report
+// there as a `symptom_report` event under the signed plan's patient id, and the AI completion as an
+// `amend` of that event. If the server is down the report still reaches the nurse view in this browser.
+const FALLBACK_PATIENT_ID = "gupta";
+async function postReportEvent(type: "symptom_report" | "amend", detail: unknown, patientId: string): Promise<string | null> {
+  try {
+    const response = await fetch("/api/ward?to=event", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patient: patientId, type, detail })
+    });
+    const data = (await response.json()) as { state?: { events?: { id?: string }[] } };
+    const events = data.state?.events ?? [];
+    return response.ok ? events[events.length - 1]?.id ?? null : null;
+  } catch {
+    return null;
+  }
+}
+async function signedPatientId(): Promise<string> {
+  try {
+    const response = await fetch("/api/ward", { cache: "no-store" });
+    const data = (await response.json()) as { plans?: { patient: { id: string } }[] };
+    return data.plans?.[0]?.patient.id ?? FALLBACK_PATIENT_ID;
+  } catch {
+    return FALLBACK_PATIENT_ID;
+  }
+}
+
 type Chat = { messages: ChatMessage[]; pending: boolean; error: string };
 type ChatRole = "doctor" | "patient";
 type Stage = Extract<DoctorEvent, { stage: unknown }>["stage"];
@@ -54,18 +81,23 @@ function useDemoState(guptaNote: string) {
       matched: [], other: [], ai: draft.text ? "pending" : "done", notes: []
     };
     setReports((previous) => [report, ...previous]);
+    const posted = signedPatientId().then((patientId) => postReportEvent("symptom_report", report, patientId).then((eventId) => ({ patientId, eventId })));
     const text = draft.text;
     if (text) {
       processReportText(patientMode, text.original, text.language, draft.reporter, draft.tapped).then((result) => {
         if (run !== generation.current) return;
-        updateReport(report.id, (current) => ({
+        const done = (current: SymptomReport): SymptomReport => ({
           ...current, text: current.text && { ...current.text, english: result.english },
           matched: result.matched, other: result.other, notes: result.notes, ai: "done"
-        }));
+        });
+        updateReport(report.id, done);
+        void posted.then(({ patientId, eventId }) => eventId && postReportEvent("amend", { id: eventId, detail: done(report) }, patientId));
       }, (failure: unknown) => {
         if (run !== generation.current) return;
         const message = failure instanceof Error ? failure.message : "The patient AI step is unavailable.";
-        updateReport(report.id, (current) => ({ ...current, ai: "failed", notes: [message] }));
+        const failed = (current: SymptomReport): SymptomReport => ({ ...current, ai: "failed", notes: [message] });
+        updateReport(report.id, failed);
+        void posted.then(({ patientId, eventId }) => eventId && postReportEvent("amend", { id: eventId, detail: failed(report) }, patientId));
       });
     }
     return report;

@@ -6,7 +6,7 @@ export type PlanEventType =
   | "symptom" | "call" | "cancel_call" | "ack" | "reading" | "nurse_flag" | "remove_flag" | "seen"
   | "given" | "doctor_alert" | "frequency" | "symptom_report" | "report_ack" | "amend";
 
-export type AmendDetail = { id: string; at?: string; detail?: string | null; void?: boolean };
+export type AmendDetail = { id: string; at?: string; detail?: string | SymptomReport | null; void?: boolean };
 
 export type PlanEvent = {
   id?: string;
