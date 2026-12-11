@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -107,6 +107,42 @@ class Step4Explain(unittest.TestCase):
         for patcher in (patch.dict(os.environ, {"RAG_FAKE": "1"}), patch.object(server, "_places", {})):
             patcher.start()
             self.addCleanup(patcher.stop)
+        os.environ.pop("GROQ_API_KEY", None)  # inside the patch above, so it comes back afterwards
+
+    def groq_says(self, answer):
+        """Stands in for Groq's HTTPS answer. No request leaves the machine."""
+        reply = MagicMock()
+        reply.__enter__.return_value.read.return_value = json.dumps(
+            {"choices": [{"message": {"content": json.dumps(answer)}}]}).encode()
+        return patch("urllib.request.urlopen", return_value=reply)
+
+    def test_with_a_groq_key_groq_picks_among_the_word_matched_passages(self):
+        self.index(("Part A", "Basal insulin should not be withheld in hospital, said loosely."),
+                   ("Part B", "In hospital basal insulin is continued and should not be withheld."))
+        os.environ["GROQ_API_KEY"] = "made-up"
+        with self.groq_says({"scores": [{"index": 1, "score": 0.9}, {"index": 0, "score": 0.4}, {"index": 7, "score": 1}]}) as sent:
+            sections = {self.explain(self.RULE)[0]["section"] for _ in range(2)}
+        self.assertEqual(sections, {"Part A", "Part B"} - {self.word_match_choice()})  # Groq's pick, not word matching's
+        self.assertEqual(sent.call_count, 1)                                            # looked up once, then remembered
+        body = json.loads(sent.call_args[0][0].data)
+        self.assertIn(self.RULE["search"], body["messages"][1]["content"])
+
+    def word_match_choice(self):
+        with patch.object(server, "_places", {}), patch.dict(os.environ):
+            os.environ.pop("GROQ_API_KEY", None)
+            return self.explain(self.RULE)[0]["section"]
+
+    def test_groq_finding_nothing_means_no_support(self):
+        self.index(("Part A", "Basal insulin should not be withheld in hospital."))
+        os.environ["GROQ_API_KEY"] = "made-up"
+        with self.groq_says({"scores": []}):
+            self.assertEqual(self.explain(self.RULE)[0]["section"], server.NO_SUPPORT)
+
+    def test_groq_failing_falls_back_to_word_matching(self):
+        self.index(("Part A", "Basal insulin should not be withheld in hospital."))
+        os.environ["GROQ_API_KEY"] = "made-up"
+        with patch("urllib.request.urlopen", side_effect=OSError("no network")):
+            self.assertEqual(self.explain(self.RULE)[0]["section"], "Part A")
 
     def index(self, *texts):
         try:

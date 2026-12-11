@@ -66,11 +66,19 @@ def _placed(passage):
         return passage
     if query not in _places:
         try:
-            from rag.backends import FakeBackend
+            from rag.backends import FakeBackend, GroqBackend
             from rag.cite import cite
             # An index built offline (RAG_FAKE=1, word matching, no Cohere) is searched the same way.
             offline = json.load(open(os.path.join(INDEX_DIR, "meta.json"), encoding="utf-8")).get("backend") == "fake"
-            hits = cite(query, k=1, index_dir=INDEX_DIR, backend=FakeBackend() if offline else None)
+            hits = None
+            if offline and os.environ.get("GROQ_API_KEY"):  # temporary: Groq picks among the word-matched passages
+                try:
+                    hits = cite(query, k=1, index_dir=INDEX_DIR, backend=GroqBackend())
+                    print(f"guideline search by Groq: {query[:60]!r} -> {hits[0]['section'] if hits else 'no support'}", file=sys.stderr)
+                except Exception as error:
+                    print(f"Groq guideline search failed ({error}); using word matching", file=sys.stderr)
+            if hits is None:
+                hits = cite(query, k=1, index_dir=INDEX_DIR, backend=FakeBackend() if offline else None)
         except Exception as error:  # no key, no network, a timeout: say so in the terminal, keep the screen as it was
             print(f"guideline search skipped: {type(error).__name__}", file=sys.stderr)
             return passage

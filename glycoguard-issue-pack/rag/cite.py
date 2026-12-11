@@ -41,7 +41,8 @@ def cite(query, k=2, backend=None, index_dir=None, min_score=None):
     chunks, vecs = _load(index_dir or build_index.INDEX_DIR)
     q = backend.embed([query], "search_query")[0]
     q = q / max(float(np.linalg.norm(q)), 1e-9)
-    near = np.argsort(-(vecs @ q))[:25]
+    with np.errstate(all="ignore"):   # numpy on macOS warns here about values that are in fact fine
+        near = np.argsort(-(vecs @ q))[:25]
     ranked = backend.rerank(query, [chunks[i]["text"] for i in near], top_n=min(len(near), max(k, 5)))
     floor = MIN_SCORE if min_score is None else min_score
     hits = []

@@ -96,12 +96,34 @@
 
   var SEVERE = { confused: true, hard_to_wake: true };
 
+  /* TEAM DECIDES. The same names and values as app/doctor_backend/config.py; change both together. */
+  var CONFIG = { EXTRA_CHECK_CUTOFF: 0.05, MAX_EXTRA_CHECKS_PER_NIGHT: 2, EXTRA_CHECK_TIMES: ['23:30', '02:30'] };
+
+  /* Tier is "high" at or above the cut-off, "routine" below it or when there is no probability. */
+  function tierFor(probability, cutoff) {
+    var p = Number(probability), cut = cutoff == null ? CONFIG.EXTRA_CHECK_CUTOFF : cutoff;
+    return probability != null && probability !== '' && !isNaN(p) && p >= cut ? 'high' : 'routine';
+  }
+
+  /* Never more than the cap of extra checks for one patient in a night. */
+  function capChecks(times, cap) {
+    var n = cap == null ? CONFIG.MAX_EXTRA_CHECKS_PER_NIGHT : cap;
+    return (times || []).slice(0, Math.max(0, n));
+  }
+
+  /* The extra checks one plan orders: none for a routine patient or when the doctor unticked them,
+     otherwise the set times up to the cap. */
+  function extraChecksFor(tier, ordered, times, cap) {
+    return tier === 'high' && ordered ? capChecks(times || CONFIG.EXTRA_CHECK_TIMES, cap) : [];
+  }
+
   /* Worklist order: 1 unanswered call, 2 severe symptom, 3 other symptom, 4 everyone else by risk rank.
      A reading clears the call and symptoms recorded before it. Only signed plans are listed.
      patients: [{id, bed, name, why, tier, rank, signed, extra_checks:[...]}]  events: [{patient, type, at, detail}] */
   function rankQueue(patients, events, opts) {
     opts = opts || {};
     var rows = patients.filter(function (p) { return p.signed; }).map(function (p) {
+      p = Object.assign({}, p, { extra_checks: capChecks(p.extra_checks, opts.maxExtraChecks) });   // the cap holds whatever a plan says
       var ev = events.filter(function (e) { return e.patient === p.id; });
       var lastRead = -1;
       ev.forEach(function (e, i) { if (e.type === 'reading') lastRead = i; });
@@ -133,6 +155,6 @@
       overbooked: need > have ? { needed_minutes: need, available_minutes: have } : null };
   }
 
-  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, doseFor: doseFor, rankQueue: rankQueue, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
+  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, doseFor: doseFor, rankQueue: rankQueue, tierFor: tierFor, capChecks: capChecks, extraChecksFor: extraChecksFor, CONFIG: CONFIG, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

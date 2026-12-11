@@ -58,10 +58,14 @@
     set({ events: S.events.concat([{ patient, type, detail: detail == null ? null : detail, at }]) });
   }
 
+  /* Her tier comes from the probability and the cut-off; sample data with no probability keeps its own tier. */
+  function tier() { const r = S.risk || {}; return r.probability != null ? Logic.tierFor(r.probability) : (r.tier || 'high'); }
+  function extraChecks() { return Logic.extraChecksFor(tier(), S.extraChecks); }
+
   function patients() {
     const list = Fixtures.ward.slice();
-    if (S.extract) list.push({ id: GUPTA, bed: S.extract.patient.bed, name: S.extract.patient.name, tier: (S.risk || {}).tier || 'high',
-      rank: Fixtures.guptaOnWard.rank, why: Fixtures.guptaOnWard.why, signed: !!S.signedAt, extra_checks: S.extraChecks ? ['23:30', '02:30'] : [] });
+    if (S.extract) list.push({ id: GUPTA, bed: S.extract.patient.bed, name: S.extract.patient.name, tier: tier(),
+      rank: Fixtures.guptaOnWard.rank, why: Fixtures.guptaOnWard.why, signed: !!S.signedAt, extra_checks: extraChecks() });
     return list;
   }
   const queue = () => Logic.rankQueue(patients(), S.events, { nurses: S.nurses });
@@ -245,7 +249,7 @@
     return `<div class="phone">
       <div class="row between"><b>${esc(S.extract.patient.name)} · Bed ${esc(S.extract.patient.bed)}</b><button class="btn pillbtn" data-act="listen">${svg('sound', 24)}Listen</button></div>
       <h1 class="ph">We are watching your sugar tonight</h1>
-      <div>${S.night ? 'Your next check is at 7:30 am, before breakfast. A small finger prick.' : S.extraChecks ? 'Next checks: 11:30 pm and 2:30 am. A small finger prick. We may wake you.' : 'We check your sugar before meals and at bedtime. A small finger prick.'}</div>
+      <div>${S.night ? 'Your next check is at 7:30 am, before breakfast. A small finger prick.' : extraChecks().length ? 'Next checks: 11:30 pm and 2:30 am. A small finger prick. We may wake you.' : 'We check your sugar before meals and at bedtime. A small finger prick.'}</div>
       <div class="q small">Feel any of these? Tap it.</div>
       <div class="grid2">${SYMPTOMS.map((s) => `<button class="tilebtn ${r.symptoms.includes(s[0]) ? 'on' : ''}" aria-pressed="${r.symptoms.includes(s[0])}" data-act="symptom" data-arg="${s[0]}">${svg(s[0], 32)}${s[1]}</button>`).join('')}</div>
       <div class="told">${r.symptoms.length ? 'Your nurse can see this and will check your sugar sooner.' : 'Tapping a picture tells your nurse. It does not call them.'}</div>

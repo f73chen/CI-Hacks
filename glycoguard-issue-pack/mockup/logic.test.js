@@ -51,4 +51,21 @@ assert.equal(q.rows.find((r) => r.p.id === 'gupta').low, true); assert.equal(q.r
 q = L.rankQueue(ward, [1, 2, 3].map(() => ({ patient: 'rossi', type: 'nurse_flag' })).concat([{ patient: 'okafor', type: 'nurse_flag' }, { patient: 'gupta', type: 'nurse_flag' }]), { nurses: 1 });
 assert.ok(q.overbooked && q.overbooked.needed_minutes === 35 && q.overbooked.available_minutes === 20);
 assert.equal(L.rankQueue(ward, [], { nurses: 5 }).extraChecks, 4);                      // spare staff never adds checks
+
+// the cut-off: at or above it is "high"
+assert.equal(L.tierFor(0.05), 'high'); assert.equal(L.tierFor(0.0588), 'high'); assert.equal(L.tierFor(0.0499), 'routine');
+assert.equal(L.tierFor(null), 'routine'); assert.equal(L.tierFor(undefined), 'routine'); assert.equal(L.tierFor(''), 'routine');
+assert.equal(L.tierFor(0.08, 0.1), 'routine'); assert.equal(L.tierFor(0.1, 0.1), 'high');
+// the cap: never more than MAX_EXTRA_CHECKS_PER_NIGHT extra checks for one patient
+assert.equal(L.CONFIG.EXTRA_CHECK_CUTOFF, 0.05); assert.equal(L.CONFIG.MAX_EXTRA_CHECKS_PER_NIGHT, 2);
+assert.deepEqual(L.extraChecksFor('high', true), ['23:30', '02:30']);
+assert.deepEqual(L.extraChecksFor('high', true, ['21:00', '23:30', '02:30', '05:00']), ['21:00', '23:30']);
+assert.deepEqual(L.extraChecksFor('high', true, ['21:00', '23:30', '02:30'], 1), ['21:00']);
+assert.deepEqual(L.extraChecksFor('high', false), []);                                   // the doctor unticked them
+assert.deepEqual(L.extraChecksFor('routine', true), []);                                 // below the cut-off: none
+const many = ward.map((p) => p.id === 'okafor' ? Object.assign({}, p, { extra_checks: ['21:00', '23:30', '02:30', '05:00'] }) : p);
+q = L.rankQueue(many, []);
+assert.deepEqual(q.rows.find((r) => r.p.id === 'okafor').p.extra_checks, ['21:00', '23:30']); assert.equal(q.extraChecks, 4);
+assert.equal(L.rankQueue(many, [], { maxExtraChecks: 1 }).extraChecks, 2);
+assert.equal(many.find((p) => p.id === 'okafor').extra_checks.length, 4);                // the plan itself is not changed
 console.log('logic.js: all checks passed');

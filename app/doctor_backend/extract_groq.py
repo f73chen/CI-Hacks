@@ -8,8 +8,8 @@ The challenge asks for a system powered by Cohere, so switch back before judging
 GROQ_API_KEY and set CO_API_KEY. The same data rule applies here as for Cohere: only the
 organizers' synthetic notes or made-up text, never anything from HDN.
 
-Not run against a real key yet (Dec 11). The model name is my best guess at one Groq serves:
-set GROQ_MODEL if Groq answers that it does not exist. JSON mode is used with the shape written
+The default model is the largest chat model the team's key listed on Dec 11. Set GROQ_MODEL to
+use another; if the name is wrong, the error lists the ones the key can use. JSON mode is used with the shape written
 into the instructions, because not every Groq model accepts a strict schema.
 """
 import json
@@ -21,8 +21,19 @@ import urllib.request
 from extract_llm import SCHEMA, SYSTEM
 from model import Unavailable
 
-MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 URL = os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1") + "/chat/completions"
+
+
+def _models(key, timeout):
+    """The model names this key can use, for the error message. Empty if Groq will not say."""
+    request = urllib.request.Request(URL.rsplit("/chat/", 1)[0] + "/models", headers={
+        "Authorization": f"Bearer {key}", "User-Agent": "glycoguard-demo"})
+    try:
+        with urllib.request.urlopen(request, timeout=min(timeout, 10)) as response:
+            return sorted(m["id"] for m in json.load(response).get("data", []))
+    except Exception:
+        return []
 
 
 def ask_groq(note, timeout):
@@ -47,7 +58,9 @@ def ask_groq(note, timeout):
         if error.code == 429:
             raise Unavailable("Groq rate limit reached. Try again shortly.") from None
         if error.code == 404:
-            raise Unavailable(f"Groq has no model called {MODEL}. Set GROQ_MODEL to one your key can use.") from None
+            names = _models(key, timeout)
+            raise Unavailable(f"Groq has no model called {MODEL}. Set GROQ_MODEL to one your key can use"
+                              + (": " + ", ".join(names) if names else "") + ".") from None
         raise ValueError(f"Groq returned HTTP {error.code}") from None
     except (socket.timeout, TimeoutError):
         raise TimeoutError from None

@@ -81,5 +81,54 @@ class FakeBackend:
         return "The guideline supports this step for this patient.", [documents[0]["id"]]
 
 
+class GroqBackend(FakeBackend):
+    """A temporary stand-in while the Cohere key does not work. Groq serves no embedding model, so
+    the first pass stays word matching over the offline index, and a Groq chat model then picks
+    which of those candidates best supports the rule (in place of Cohere Rerank). It only orders
+    guideline passages: it never sees a patient and never chooses an action. Switch back to
+    Cohere before judging: unset GROQ_API_KEY, set CO_API_KEY and rebuild the index."""
+    name = "groq"
+    CANDIDATES = 10
+    MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1") + "/chat/completions"
+
+    def rerank(self, query, docs, top_n):
+        import json
+        import urllib.request
+        key = (os.getenv("GROQ_API_KEY") or "").strip()
+        if not key:
+            raise RuntimeError("Set GROQ_API_KEY before using Groq for the guideline search.")
+        docs = docs[:self.CANDIDATES]   # nearest first; a short request stays inside Groq's per-minute token limit
+        listing = "\n\n".join(f"[{i}] {' '.join(d.split())[:500]}" for i, d in enumerate(docs))
+        body = {"model": self.MODEL, "response_format": {"type": "json_object"}, "messages": [
+            {"role": "system", "content":
+                "You rank passages from Canadian diabetes guidelines. Given a statement and numbered passages, "
+                "score how directly each passage states or supports the statement, from 0 (unrelated) to 1 "
+                "(states it). Answer with JSON only: {\"scores\": [{\"index\": 0, \"score\": 0.0}]}. "
+                "List only passages scoring 0.3 or more, best first. An empty list is a valid answer."},
+            {"role": "user", "content": f"Statement: {query}\n\nPassages:\n\n{listing}"}]}
+        request = urllib.request.Request(self.URL, data=json.dumps(body).encode(), method="POST", headers={
+            "Authorization": f"Bearer {key}", "Content-Type": "application/json", "User-Agent": "glycoguard-demo"})
+        import time
+        import urllib.error
+        for attempt in (1, 2):
+            try:
+                with urllib.request.urlopen(request, timeout=20) as response:
+                    answer = json.load(response)
+                break
+            except urllib.error.HTTPError as error:
+                wait = float(error.headers.get("retry-after") or 0) if error.code == 429 else None
+                if attempt == 2 or wait is None or wait > 8:   # say which error it was, then let the caller fall back
+                    raise RuntimeError(f"Groq HTTP {error.code}: {error.read()[:200].decode(errors='replace')}") from None
+                time.sleep(wait + 0.2)
+        scored, seen = [], set()
+        for item in json.loads(answer["choices"][0]["message"]["content"]).get("scores", []):
+            i, score = int(item["index"]), float(item["score"])
+            if 0 <= i < len(docs) and i not in seen:     # a passage number it made up is dropped
+                seen.add(i)
+                scored.append((i, max(0.0, min(1.0, score))))
+        return sorted(scored, key=lambda x: -x[1])[:top_n]
+
+
 def get_backend():
     return FakeBackend() if os.getenv("RAG_FAKE") == "1" else CohereBackend()
