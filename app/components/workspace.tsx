@@ -32,13 +32,12 @@ export function Workspace({ role }: { role: Role }) {
       <aside className="notice"><ShieldCheck size={18} /><span><strong>Research prototype.</strong> Synthetic data only. Clinician review required. Demo roles simulate access.</span></aside>
       <main>
         {role === "admin" ? <Admin /> : loaded ? <>
-          <div className="page-title">
+          {role !== "doctor" && <div className="page-title">
             <div className="eyebrow">{role === "patient" ? "Your hospital stay" : "Inpatient diabetes · synthetic case"}</div>
-            <h1>{role === "doctor" ? "Admission review" : role === "nurse" ? "Bedside monitoring" : "Your blood sugar"}</h1>
-            <p>{role === "doctor" ? "Review admission inputs, assess hypoglycemia risk, and prepare a medication review."
-              : role === "nurse" ? "Review the case and record observations from this stay."
+            <h1>{role === "nurse" ? "Bedside monitoring" : "Your blood sugar"}</h1>
+            <p>{role === "nurse" ? "Review the case and record observations from this stay."
               : "See your blood sugar checks and learn what the example risk number means."}</p>
-          </div>
+          </div>}
           {role === "doctor" ? <Doctor /> : role === "nurse" ? <Nurse /> : <PatientView />}
         </> : <section className="card empty"><h1>No case loaded</h1><p>Load the synthetic case to open the {role} workspace.</p><button className="primary" onClick={() => loadDemo(true)}>Load Mrs. Gupta’s case</button></section>}
       </main>
