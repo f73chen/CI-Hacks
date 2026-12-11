@@ -1,35 +1,12 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ArrowRight, ClipboardList, Plus } from "lucide-react";
-import { Assistant, Measurements, Medications, Observations, PatientOverview, RiskSummary } from "./clinical";
+import { Plus } from "lucide-react";
+import { Assistant, Medications, Observations, PatientOverview, RiskSummary } from "./clinical";
 import { useDemo } from "./demo-state";
 import { patient } from "../lib/fixture";
 
-export function Doctor() {
-  const { data, setData, analyze, pending, error } = useDemo();
-  return <>
-    <PatientOverview />
-    <div className="clinical-grid">
-      <div className="stack">
-        <section className="card">
-          <h2 className="icon-heading"><ClipboardList size={19} /> Admission inputs</h2>
-          <form className="stack form" onSubmit={(event) => { event.preventDefault(); void analyze(); }}>
-            <label>Admission note<textarea rows={5} value={data.note} onChange={(event) => setData({ ...data, note: event.target.value })} /></label>
-            <label>Admission glucose (mmol/L)<input type="number" min="0.01" step="any" value={data.glucose ?? ""} onChange={(event) => setData({ ...data, glucose: event.target.valueAsNumber || null })} /></label>
-            <div><button className="primary" disabled={pending}>{pending ? "Analyzing…" : "Analyze patient"} <ArrowRight size={17} /></button></div>
-            {error && <p className="warning" role="alert">{error}</p>}
-          </form>
-        </section>
-        <Measurements title="Initial labs" items={patient.labs} />
-        <Measurements title="Initial vitals" items={patient.vitals} />
-        <Medications />
-        <Observations />
-      </div>
-      <div className="stack"><RiskSummary audience="doctor" /><Assistant role="doctor" /></div>
-    </div>
-  </>;
-}
+export { Doctor } from "./doctor";
 
 export function Nurse() {
   const { addObservation } = useDemo();

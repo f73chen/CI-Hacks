@@ -4,13 +4,13 @@ import { Activity, CalendarClock, FlaskConical, MessageCircle, Pill, Send } from
 import { useState } from "react";
 import { suggestedQuestions } from "../lib/adapters";
 import type { Measurement } from "../lib/contracts";
-import { patient } from "../lib/fixture";
 import { useDemo } from "./demo-state";
 
 export function PatientOverview() {
+  const { data: { patient } } = useDemo();
   return <section className="card patient-card">
     <div className="case-person"><div className="avatar">GG</div><div>
-      <h2>{patient.name}</h2><p>{patient.age} years · {patient.sex} · {patient.diagnosis}</p>
+      <h2>{patient.name}</h2><p>{patient.age === null ? "Age unknown" : `${patient.age} years`} · {patient.sex || "Sex unknown"} · {patient.diagnosis || "Diagnosis unknown"}</p>
     </div></div>
     <div className="tags">{patient.history.map((item) => <span key={item}>{item}</span>)}</div>
   </section>;
@@ -31,13 +31,13 @@ export function Medications() {
     <h2 className="icon-heading"><Pill size={19} /> Medication record</h2>
     <div className="soft"><strong>Hospital administration · hours 0–8</strong>
       {data.hospitalMedications === null ? <p>Unknown. The admission note lists medications taken at home.</p>
-        : data.hospitalMedications.length ? <ul>{data.hospitalMedications.map((item) =>
-          <li key={item.name}>{item.name} · {item.status ?? "Status unknown"} · {item.schedule ?? "Schedule unknown"}</li>)}</ul>
-          : <p>No administrations documented in this window.</p>}
+        : data.hospitalMedications.length ? <ul>{data.hospitalMedications.map((item, index) =>
+          <li key={`${item.name}-${item.hour}-${index}`}>{item.name} · {item.status ?? "Status unknown"}{item.hour != null && ` · hour ${item.hour}`} · {item.schedule ?? "Schedule unknown"}</li>)}</ul>
+          : <p>{data.medicationWindowComplete ? "No administrations documented in this confirmed window." : "No entries recorded. Completeness is unconfirmed."}</p>}
     </div>
-    <details className="med-list"><summary>Reported home medications <span>{patient.homeMedications.length} items</span></summary>
-      <dl className="measurements">{patient.homeMedications.map((item) =>
-        <div key={item.name}><dt>{item.name}</dt><dd>{item.dose} · {item.schedule ?? "Schedule unknown"}</dd></div>)}</dl>
+    <details className="med-list"><summary>Reported home medications <span>{data.patient.homeMedications.length} items</span></summary>
+      <dl className="measurements">{data.patient.homeMedications.map((item, index) =>
+        <div key={`${item.name}-${index}`}><dt>{item.name}</dt><dd>{item.dose} · {item.schedule ?? "Schedule unknown"}</dd></div>)}</dl>
     </details>
   </section>;
 }
@@ -47,26 +47,21 @@ export function RiskSummary({ audience }: { audience: "doctor" | "nurse" | "pati
   const plain = audience === "patient";
   return <section className={plain ? "card patient-risk" : "card risk-card"}>
     <div className="panel-heading"><h2 className="icon-heading"><Activity size={19} /> {plain ? "Chance of low blood sugar" : "Hypoglycemia assessment"}</h2>
-      <span className="pill">Mock</span></div>
+      <span className="pill">{result?.mode === "live" ? (plain ? "Research estimate" : "Live Stage 1") : result ? "Offline demo" : "Pending assessment"}</span></div>
     {result ? <>
-      <div className="risk-value">{Math.round(result.probability * 100)}%</div>
-      <p>{plain ? "Example chance of having a low blood sugar reading in the first three days in hospital." : "Probability of serum glucose strictly below 4.0 mmol/L during hours 0–72."}</p>
+      <div className="risk-value">{(result.probability * 100).toLocaleString("en", { maximumFractionDigits: 4 })}%</div>
+      <p>{plain ? result.mode === "live" ? "Research estimate of a low blood sugar reading in the first three days in hospital." : "Example chance of having a low blood sugar reading in the first three days in hospital." : "Probability of serum glucose strictly below 4.0 mmol/L during hours 0–72."}</p>
       {stale && <p className="warning" role="status">{plain ? "Admission information changed since this example was run." : "Stale assessment · admission inputs have changed. Run a new assessment in Doctor view."}</p>}
-      {plain ? <p className="muted">This example cannot tell you what will happen. Ask your care team what your own readings mean.</p> : <>
+      {plain ? <p className="muted">Ask your care team what your own readings mean. The research prototype cannot tell you what will happen.</p> : <>
         <p className="source">{result.source}</p>
-        <h3>Missing inputs</h3>
+        <h3>{result.mode === "live" ? "Missing or imputed features" : "Missing inputs"}</h3>
         {result.missingInputs.length ? <ul className="missing">{result.missingInputs.map((input) => <li key={input}>{input}</li>)}</ul> : <p>No missing provisional inputs.</p>}
       </>}
     </> : <div className="soft empty-risk" role="status">
       <strong>{pending ? "Analyzing admission…" : "Assessment unavailable"}</strong>
-      <p>{plain ? "Your care team can explain your blood sugar checks." : "A doctor can run the mock assessment from the admission review."}</p>
+      <p>{plain ? "Your care team can explain your blood sugar checks." : "A doctor can run the assessment from the admission review."}</p>
     </div>}
-    {audience === "doctor" && <div className="risk-foot">
-      <strong>Model explanations &amp; guideline citations</strong>
-      {result?.citations.length ? <ul>{result.citations.map((citation) =>
-        <li key={citation.url}><a href={citation.url}>{citation.title}</a><p>{citation.excerpt}</p></li>)}</ul>
-        : <p>Unavailable until the model and guideline sources are connected.</p>}
-    </div>}
+    {audience === "doctor" && result?.assumptions?.map((item) => <p className="muted" key={item}>{item}</p>)}
   </section>;
 }
 

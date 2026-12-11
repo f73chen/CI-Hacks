@@ -35,7 +35,7 @@ export function Workspace({ role }: { role: Role }) {
           <div className="page-title">
             <div className="eyebrow">{role === "patient" ? "Your hospital stay" : "Inpatient diabetes · synthetic case"}</div>
             <h1>{role === "doctor" ? "Admission review" : role === "nurse" ? "Bedside monitoring" : "Your blood sugar"}</h1>
-            <p>{role === "doctor" ? "Review the admission record and run a demo risk assessment."
+            <p>{role === "doctor" ? "Review admission inputs, assess hypoglycemia risk, and prepare a medication review."
               : role === "nurse" ? "Review the case and record observations from this stay."
               : "See your blood sugar checks and learn what the example risk number means."}</p>
           </div>

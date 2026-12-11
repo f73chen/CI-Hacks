@@ -118,3 +118,29 @@ footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: v
   .page-title { margin-top: 25px; }
   .form-row { grid-template-columns: 1fr; }
 }
+
+.doctor-intake fieldset { min-width: 0; }
+.doctor-results, .medication-review { margin-top: 16px; }
+.doctor-intake :is(input, textarea, select) { max-width: 100%; }
+select { background: #fff; border: 1px solid #bacdcb; border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.intake-group, .evidence-row { border-top: 1px solid var(--line); padding: 10px 0; }
+.intake-group:first-of-type, .evidence-row:first-of-type { margin-top: 8px; }
+.editable-grid, .med-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-top: 12px; }
+.med-editor { border-bottom: 1px solid var(--line); padding-bottom: 10px; align-items: end; }
+.add-med { margin-top: 10px; }
+.checkbox-label { display: flex; gap: 8px; align-items: start; }
+.checkbox-label input { width: auto; margin: 4px 0 0; }
+.workflow-steps { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 15px 0 0; list-style: none; }
+.workflow-steps li { padding: 4px 9px; border-radius: 7px; font-size: .8rem; background: #f0f4f4; }
+.workflow-steps .current, .workflow-steps .complete { background: var(--wash); color: var(--teal); font-weight: 650; }
+.evidence-row p { margin: 8px 0; }
+.evidence-row a, .review-row a { color: var(--teal); text-decoration: underline; }
+.review-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 14px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.review-grid .stack { gap: 7px; }
+.review-action { text-transform: capitalize; }
+.review-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-buttons button { min-height: 34px; padding: 4px 9px; }
+.review-count { color: var(--teal) !important; font-weight: 650; }
+@media (max-width: 600px) { .review-grid { grid-template-columns: 1fr; } }
+.evidence-row summary span { float: none; display: block; margin-left: 15px; }
+.review-jump { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px; color: var(--teal); font-weight: 650; text-decoration: underline; }

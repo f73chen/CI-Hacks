@@ -1,27 +1,43 @@
 "use client";
 
 import { createContext, useContext, useRef, useState } from "react";
-import { mockAssistant, predictAdmission } from "../lib/adapters";
-import type { AdmissionData, ChatMessage, ClinicalObservation, PredictionResult } from "../lib/contracts";
-import { admission } from "../lib/fixture";
+import { mockAssistant, runDoctorWorkflow } from "../lib/adapters";
+import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Evidence } from "../lib/contracts";
+import { admission, patient } from "../lib/fixture";
 
 type Chat = { messages: ChatMessage[]; pending: boolean; error: string };
 type ChatRole = "doctor" | "patient";
+type Stage = Extract<DoctorEvent, { stage: unknown }>["stage"];
+export type ReviewDecision = { status: "accepted" | "edited" | "rejected"; note?: string };
+const fixture: DoctorIntake = { ...admission, patient, medicationWindowComplete: false };
 
 function useDemoState() {
-  const [data, setData] = useState(admission);
+  const [data, setData] = useState(fixture);
   const [loaded, setLoaded] = useState(false);
   const [observations, setObservations] = useState<ClinicalObservation[]>([]);
-  const [assessment, setAssessment] = useState<{ result: PredictionResult; inputs: AdmissionData } | null>(null);
+  const [assessment, setAssessment] = useState<{ result: PredictionResult; inputs: DoctorIntake } | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [chats, setChats] = useState<Partial<Record<ChatRole, Chat>>>({});
   const generation = useRef(0);
+  const activeRun = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<Stage | null>(null);
+  const [evidence, setEvidence] = useState<Evidence[]>([]);
+  const [report, setReport] = useState<DoctorReport | null>(null);
+  const [decisions, setDecisions] = useState<Record<string, ReviewDecision>>({});
+  const [mode, setMode] = useState<"demo" | "live">("demo");
 
   function loadDemo(showCase: boolean) {
     generation.current += 1;
+    activeRun.current?.abort();
+    activeRun.current = null;
     setLoaded(showCase);
-    setData(admission);
+    setData(fixture);
+    setMode("demo");
+    setProgress(null);
+    setEvidence([]);
+    setReport(null);
+    setDecisions({});
     setObservations([]);
     setAssessment(null);
     setChats({});
@@ -30,17 +46,32 @@ function useDemoState() {
   }
 
   async function analyze() {
-    const run = generation.current;
+    if (activeRun.current) return;
+    const run = new AbortController();
+    activeRun.current = run;
     const inputs = data;
     setPending(true);
     setError("");
+    setProgress("intake");
+    setAssessment(null);
+    setEvidence([]);
+    setReport(null);
+    setDecisions({});
     try {
-      const result = await predictAdmission(inputs);
-      if (run === generation.current) setAssessment({ result, inputs });
+      await runDoctorWorkflow(inputs, mode, (event) => {
+        if (activeRun.current !== run) return;
+        if ("stage" in event) setProgress(event.stage);
+        if ("prediction" in event) setAssessment({ result: event.prediction, inputs });
+        if ("evidence" in event) setEvidence(event.evidence);
+        if ("report" in event) setReport(event.report);
+      }, run.signal);
     } catch (failure) {
-      if (run === generation.current) setError(failure instanceof Error ? failure.message : "Analysis is unavailable.");
+      if (activeRun.current === run) setError(failure instanceof Error ? failure.message : "Analysis is unavailable.");
     } finally {
-      if (run === generation.current) setPending(false);
+      if (activeRun.current === run) {
+        activeRun.current = null;
+        setPending(false);
+      }
     }
   }
 
@@ -65,7 +96,9 @@ function useDemoState() {
   return {
     loaded, loadDemo, data, setData, observations,
     addObservation: (observation: ClinicalObservation) => setObservations((previous) => [observation, ...previous]),
-    result: assessment?.result, stale, pending, error, analyze, chats, ask
+    result: assessment?.result, stale, pending, error, analyze, chats, ask, progress, evidence, report, mode, setMode, decisions,
+    saveDecision: (medication: string, decision: ReviewDecision) =>
+      setDecisions((previous) => ({ ...previous, [medication]: decision }))
   };
 }
 
