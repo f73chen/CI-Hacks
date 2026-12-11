@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import threading
+import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -146,7 +147,12 @@ def _placed(passage):
 # raises `version`, and screens ask for the state about once a second. Restarting the server clears it.
 _lock = threading.Lock()
 _store = {"version": 0, "state": {}}
-EVENT_TYPES = ("symptom", "call", "cancel_call", "ack", "reading", "nurse_flag", "remove_flag", "seen")
+EVENT_TYPES = ("symptom", "call", "cancel_call", "ack", "reading", "nurse_flag", "remove_flag", "seen",
+               # the nurse view in app/ (issue #8): bedside actions, patient reports and corrections
+               "given", "doctor_alert", "frequency", "symptom_report", "report_ack", "amend")
+OBJECT_DETAIL = ("symptom_report", "amend")   # carry a JSON object as `detail`; every other type a short string
+CLOCK_STEP = {"call": 2, "ack": 1, "reading": 5, "seen": 0, "report_ack": 0, "amend": 0, "frequency": 0}
+NIGHT_STARTERS = ("symptom", "call", "symptom_report")
 
 
 def _snapshot():
@@ -177,22 +183,46 @@ def _later(clock, minutes):
     return f"{total // 60 % 24:02d}:{total % 60:02d}"
 
 
+def _valid_time(value):
+    """HH:MM on a 24-hour clock, else None."""
+    if not isinstance(value, str) or len(value) != 5 or value[2] != ":" or not (value[:2] + value[3:]).isdigit():
+        return None
+    return value if int(value[:2]) < 24 and int(value[3:]) < 60 else None
+
+
 def add_event(body):
-    """body: {"patient": id, "type": one of EVENT_TYPES, "detail": text or null}. Appends one event,
-    stamped with the demo clock here so two screens cannot disagree about the order."""
+    """body: {"patient": id, "type": one of EVENT_TYPES, "detail": text, object or null, "at": "HH:MM" (optional)}.
+
+    Appends one event with an `id`, stamped with the demo clock here so two screens cannot disagree
+    about the order. `at` is for the demo tool only: it places a sample event in time and leaves the
+    clock alone. `symptom_report` carries the patient's report (app/lib/contracts.ts SymptomReport)
+    as `detail`. `amend` corrects an earlier event by id and never rewrites it:
+    {"detail": {"id": ..., "at": "HH:MM" (optional), "detail": ... (optional), "void": true (optional)}}.
+    """
     if not isinstance(body, dict) or body.get("type") not in EVENT_TYPES or not isinstance(body.get("patient"), str):
         raise ValueError("an event needs a patient and a known type")
-    kind, detail = body["type"], body.get("detail")
+    kind, detail, at = body["type"], body.get("detail"), _valid_time(body.get("at"))
+    if kind in OBJECT_DETAIL:
+        if not isinstance(detail, dict) or len(json.dumps(detail)) > 8000:
+            raise ValueError(f"{kind} needs an object as detail, under 8 kB")
+        if kind == "amend" and not isinstance(detail.get("id"), str):
+            raise ValueError("amend needs the id of the event it corrects")
+    else:
+        detail = None if detail is None else str(detail)[:40]
     with _lock:
         state = _store["state"]
-        # Evening until the first bedside event, then the clock jumps to 03:10 and moves a little each time.
-        if not state.get("night") and kind in ("symptom", "call"):
-            state["night"], state["clock"] = True, "03:10"
-        else:
-            state["clock"] = _later(state.get("clock", "19:40"), {"call": 2, "ack": 1, "reading": 5, "seen": 0}.get(kind, 1))
-        state["events"] = state.get("events", []) + [{
-            "patient": body["patient"], "type": kind, "detail": None if detail is None else str(detail)[:40],
-            "at": state["clock"]}]
+        events = state.get("events", [])
+        if kind == "amend" and not any(e.get("id") == detail["id"] for e in events):
+            raise ValueError("amend needs the id of an existing event")
+        if at is None:
+            # Evening until the first bedside event, then the clock jumps to 03:10 and moves a little each time.
+            if not state.get("night") and kind in NIGHT_STARTERS:
+                state["night"], state["clock"] = True, "03:10"
+            else:
+                state["clock"] = _later(state.get("clock", "19:40"), CLOCK_STEP.get(kind, 1))
+            at = state["clock"]
+        state["events"] = events + [{"id": uuid.uuid4().hex[:8], "patient": body["patient"], "type": kind,
+                                     "detail": detail, "at": at}]
         _store["version"] += 1
         return _snapshot()
 
@@ -200,13 +230,15 @@ def add_event(body):
 def _signed_plan(state):
     """The signed plan as the nurse and bedside screens may see it. None until the doctor signs.
 
-    Built from the doctor screen's state. It carries the tier and never the probability, the
-    reasons or the lab values: the risk number stays on the doctor view (docs/nurse-handoff.md).
+    Built from the doctor screen's state. It carries the score, the tier and the three facts the
+    nurse worklist shows (issue #8), never the reasons or the raw inputs (docs/nurse-handoff.md).
     """
     if not state.get("signedAt") or not state.get("extract"):
         return None
     patient = state["extract"].get("patient", {})
-    tier = (state.get("risk") or {}).get("tier") or "routine"
+    facts = state["extract"].get("facts") or {}
+    risk = state.get("risk") or {}
+    tier = risk.get("tier") or "routine"
     picked, doses = state.get("picked") or {}, state.get("doses") or {}
     medicines = []
     for med in state.get("meds") or []:
@@ -219,6 +251,9 @@ def _signed_plan(state):
     return {
         "patient": {"id": patient.get("id"), "name": patient.get("name"), "bed": patient.get("bed"), "age": patient.get("age")},
         "tier": tier,
+        "risk": {"probability": risk.get("probability"), "tier": tier},
+        "facts": {"egfr": facts.get("egfr"), "eating_less": facts.get("eating_less"),
+                  "admission_glucose": facts.get("admission_glucose")},
         "signed": {"at": state["signedAt"]},
         "changes_pending": bool(state.get("draft")),
         "medicines": medicines,
@@ -230,12 +265,15 @@ def _signed_plan(state):
 
 
 def read_plans(body=None):
-    """-> {"version", "clock", "plans": [...]}: every signed plan, for a nurse or bedside screen.
-    One patient today (the note the doctor read); the shape is a list so more can follow."""
+    """-> {"version", "clock", "plans": [...], "events": [...]}: every signed plan, for a nurse or
+    bedside screen. One patient today (the note the doctor read); the shape is a list so more can
+    follow. `events` is every event for every patient, so a screen that keeps its own sample
+    patients (the nurse view in app/) can show what was posted about them."""
     with _lock:
         state, version = json.loads(json.dumps(_store["state"])), _store["version"]
     plan = _signed_plan(state)
-    return {"version": version, "clock": state.get("clock", "19:40"), "plans": [plan] if plan else []}
+    return {"version": version, "clock": state.get("clock", "19:40"), "plans": [plan] if plan else [],
+            "events": state.get("events", [])}
 
 
 ROUTES = {"/api/extract": extract, "/api/predict": predict, "/api/decide": decide, "/api/explain": explain, "/api/parse": parse_pdf,

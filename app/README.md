@@ -4,7 +4,7 @@ Use Node.js 20.9+ and Python 3.10+. Use only the organizer’s Mrs. Gupta synthe
 
 ## Doctor view: one for the whole product
 
-`/doctor` now shows the doctor view served by [glycoguard-issue-pack/server.py](../glycoguard-issue-pack/server.py) (medicine suggestions, guideline sources, Sign), inside this app's shell. Start that server too: `cd glycoguard-issue-pack && python server.py` (port 8000). Set `NEXT_PUBLIC_DOCTOR_VIEW_URL` to its address if it runs elsewhere, or to `off` for the older note-and-risk screen described below. The nurse and patient views here do not yet read the plan signed there; `GET /api/plans` on that server is where they would ([docs/nurse-handoff.md](../docs/nurse-handoff.md)).
+`/doctor` now shows the doctor view served by [glycoguard-issue-pack/server.py](../glycoguard-issue-pack/server.py) (medicine suggestions, guideline sources, Sign), inside this app's shell. Start that server too: `cd glycoguard-issue-pack && python server.py` (port 8000). Set `NEXT_PUBLIC_DOCTOR_VIEW_URL` to its address if it runs elsewhere, or to `off` for the older note-and-risk screen described below. The nurse view here reads the plan signed there through `GET /api/plans`, and the patient view posts its reports to the same server (see "Nurse view: ward worklist" below and [docs/nurse-handoff.md](../docs/nurse-handoff.md)).
 
 ## Earlier doctor screen: plan flow (steps 1 and 2 of 4)
 
@@ -101,6 +101,25 @@ npm run dev -- --hostname 127.0.0.1
 - Matching. `COHERE_CHAT_MODEL` (default `command-a-plus-05-2026`) matches the English text to the 15 symptoms in Diabetes Canada chapter 14 (2023), Table 1, with a quote for each. Code drops any match whose quote isn't in the text. Denied, past, and other people's symptoms aren't matched. Other complaints go under `other` with their quotes, with no triage. The model never sees the taps, and code sets `alsoTapped`.
 
 `patient_backend/live_check.py` reruns the live checks on fictional messages, 3 runs each, in about 70 calls. On Dec 11 it got 39 of 39 matching runs and 12 of 12 translations right, with a median match time of 3.2 s and a slowest of 11.6 s. In an earlier 17-case test, Command A+ got 51 of 51 runs right, against 49 for North and 48 for Command A+ with a 256-token thinking cap, so matching uses Command A+ despite its 3 s wait.
+
+## Nurse view: ward worklist (issue #8)
+
+`/nurse` is one table of signed patients, read from the plan server in [glycoguard-issue-pack/server.py](../glycoguard-issue-pack/server.py) through the app route `/api/ward` (`PLAN_SERVER_URL`, default `http://127.0.0.1:8000`). The browser polls it about once a second and re-renders only when the server's `version` changes. Nurse actions post events to the same server, so the doctor's "Since you signed" panel sees them with no extra wiring. Nothing on the nurse screen edits a clinical value: rows come from the signed plan and from events.
+
+Two terminals, from the repo root:
+
+```sh
+cd glycoguard-issue-pack && python3 server.py          # the plan store, port 8000
+cd app && npm run dev -- --hostname 127.0.0.1 --port 3149
+```
+
+Open http://127.0.0.1:3149/admin, load the demo case, then **Nurse**. Mrs. Gupta joins the list once a plan for her is signed on the server; four invented patients marked "sample" (`lib/nurse-fixture.ts`) are always listed so the worklist reads like a ward. If the plan server is down, the header says so and the sample rows still show.
+
+Each row: patient and bed, the 72-hour risk score with "N in 100" and the tier, insulin or sulfonylurea from the signed medicines' drug classes, eGFR, eating status (the nurse's latest meal entry, else the patient's own meal answer, else the admission note), last glucose with time since, next check, and reports from the bedside that no nurse has acknowledged yet. Rows with a waiting report sit first, then by score. Opening a row shows the signed medicines, four actions (record a reading, log what was given, alert the doctor, set how often to check in hours, 0.5 being 30 minutes), the reports, and the event log. A nurse's own entries can be corrected or removed from the log; a correction is an `amend` event and the original stays. A waiting report leaves the row only when a nurse acknowledges it or records a reading. The demo tool at the bottom sets the demo clock and places sample events in time; it never touches a clinical value.
+
+The server side of this (also in this branch): `GET /api/plans` now carries `risk` and `facts`, every event has an `id`, `POST /api/event` accepts the new types `given`, `doctor_alert`, `frequency`, `symptom_report`, `report_ack` and `amend`, an optional `at` for the demo tool, and an object as `detail` for `symptom_report` and `amend`. [docs/nurse-handoff.md](../../docs/nurse-handoff.md) has the shapes.
+
+Patient-to-server wiring (`demo-state.tsx`): `submitSymptomReport` posts `{"patient": "<signed plan's patient id>", "type": "symptom_report", "detail": <the SymptomReport>}` to `/api/ward?to=event` the moment the patient taps Send, and the AI completion posts `{"patient": ..., "type": "amend", "detail": {"id": "<event id>", "detail": <the completed SymptomReport>}}`. The browser copy in `reports` stays for the patient's "Sent" line and Admin's panel. If the plan server is down, the nurse view in the same browser still shows the report, marked "from this browser, not yet on the server". Red flags on a row come from the rules in `lib/nurse-rules.ts`; only the low-glucose rule (below 4.0 mmol/L) is in so far.
 
 ## Validation
 

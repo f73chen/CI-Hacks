@@ -32,7 +32,7 @@ before phase 2 (nurse logic) or phase 3 (connecting them). If time runs short, c
 - **Only hold, reduce, continue or increase existing diabetes drugs.** Never suggest starting a new drug.
 - **Never suggest stopping basal insulin entirely in type 1 diabetes.**
 - **The doctor signs.** Nothing reaches the nurse or patient views until a plan is signed. Changes after admission are new drafts that need a new signature.
-- **The risk number appears on the doctor view only.** The nurse view shows the tier. The patient view shows no number and no tier.
+- **The risk number appears on the doctor and nurse views.** The nurse worklist in `app/` shows the score with the tier (issue #8). The patient view shows no number and no tier.
 - **Never tell a patient or family they are at low or slight risk.**
 - **The symptom card goes to every patient on insulin or a sulfonylurea**, whatever their tier.
 - **Required checks are never dropped silently.** Routine checks, signed extra checks and nurse-added checks stay on the list. If the shift is overbooked, flag it; a person decides.
@@ -73,7 +73,7 @@ Every view reads and writes one object, the plan. Do not rename fields without u
   }],
   "testing": {"extra_checks": ["23:30", "02:30"], "protocol_on": true},
   "signed": {"by": null, "at": null},
-  "events": [{"type": "symptom | call | ack | reading | nurse_flag", "at": "ISO time", "by": "", "detail": {}}]
+  "events": [{"id": "8 hex chars", "type": "symptom | call | cancel_call | ack | reading | nurse_flag | remove_flag | seen | given | doctor_alert | frequency | symptom_report | report_ack | amend", "at": "HH:MM", "detail": "short text, or an object for symptom_report and amend"}]
 }
 ```
 
@@ -93,7 +93,7 @@ Function signatures (Python). Keep them pure where possible so they can be teste
 
 Drug classes for `cls`: `insulin_basal`, `insulin_other`, `metformin`, `sglt2`, `dpp4`, `sulfonylurea`, `meglitinide`, `glp1`, `tzd`, `acarbose`.
 
-Symptom ids: `shaky`, `sweaty`, `heart_pounding`, `very_hungry`, `confused`, `hard_to_wake`. The last two are severe.
+Symptom ids on the mock-up's bedside card: `shaky`, `sweaty`, `heart_pounding`, `very_hungry`, `confused`, `hard_to_wake`. The last two are severe. The patient report (issue #7) and the nurse view in `app/` (issue #8) use chapter 14's fifteen ids from `app/lib/symptoms.ts` instead, carried in `symptom_report` events.
 
 ## Config: one file, no magic numbers elsewhere
 

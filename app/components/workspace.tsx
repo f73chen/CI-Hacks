@@ -9,7 +9,7 @@ import styles from "./admin-shell.module.css";
 
 const roles = [
   { name: "Doctor", path: "/doctor", purpose: "Admission and clinical review" },
-  { name: "Nurse", path: "/nurse", purpose: "Bedside monitoring" },
+  { name: "Nurse", path: "/nurse", purpose: "Patient monitoring" },
   { name: "Patient", path: "/patient", purpose: "Symptom reporting" }
 ];
 
@@ -26,18 +26,17 @@ export function Workspace({ role }: { role: Role }) {
             {role === "admin" ? "Admin" : "Back to Admin"}
           </Link>
         </nav>
-        <span className={styles.currentRole}>{roleName} view · demo</span>
+        <span className={styles.currentRole}>{roleName} view</span>
       </div>
     </header>
     <div className={styles.container}>
-      <aside className={styles.notice}><strong>Research prototype</strong> · Synthetic data only · Clinician review required</aside>
+      {role !== "nurse" && <aside className={styles.notice}><strong>Research prototype</strong> · Synthetic data only · Clinician review required</aside>}
       <main>
         {role === "admin" ? <Admin /> : loaded ? <>
           {/* The patient screen draws its own greeting, so it can switch language (issue #25). */}
           {role === "nurse" && <div className="page-title">
-            <div className="eyebrow">Inpatient diabetes · synthetic case</div>
-            <h1>Bedside monitoring</h1>
-            <p>Review the case and record observations from this stay.</p>
+            <h1>Patient monitoring</h1>
+            <p>Signed plans, bedside reports, glucose readings and actions.</p>
           </div>}
           {role === "doctor" ? <Doctor /> : role === "nurse" ? <Nurse /> : <PatientView />}
         </> : <section className={styles.empty}>

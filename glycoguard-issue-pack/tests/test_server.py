@@ -278,7 +278,8 @@ class SharedStore(unittest.TestCase):
 
     DOCTOR_STATE = {
         "extract": {"patient": {"id": "gupta", "name": "Mrs. Gupta", "bed": "4", "age": 72, "summary": "made up"},
-                    "inputs": {"lab_glur": 4.3}},
+                    "inputs": {"lab_glur": 4.3},
+                    "facts": {"egfr": 19, "eating_less": True, "admission_glucose": 4.3, "aki": True}},
         "risk": {"probability": 0.0588, "tier": "high", "reasons": [{"label": "Admission glucose 4.3"}]},
         "meds": [{"key": "insulin_basal", "drug": "Insulin glargine", "cls": "insulin_basal", "home_dose": "16 units once daily",
                   "action": "reduce", "dose_unit": "units once daily", "dose_default": None},
@@ -293,7 +294,7 @@ class SharedStore(unittest.TestCase):
         self.call("/api/state", {"patch": self.DOCTOR_STATE})
         self.assertEqual(self.call("/api/plans")["plans"], [])
 
-    def test_the_signed_plan_for_the_nurse_has_the_tier_and_never_the_number(self):
+    def test_the_signed_plan_for_the_nurse_has_the_score_the_facts_and_her_events(self):
         self.call("/api/state", {"patch": self.DOCTOR_STATE})
         self.call("/api/state", {"patch": {"signedAt": "19:42", "clock": "19:45"}})
         self.call("/api/event", {"patient": "gupta", "type": "call"})
@@ -308,8 +309,11 @@ class SharedStore(unittest.TestCase):
                          [("Insulin glargine", "reduce", "12 units once daily"), ("Metformin", "reduce", "500 mg a day"),
                           ("Linagliptin", "hold", None)])
         self.assertEqual([e["type"] for e in plan["events"]], ["call"])       # her events only
+        self.assertEqual([e["patient"] for e in seen["events"]], ["gupta", "okafor"])  # everyone's, for sample patients
+        self.assertEqual(plan["risk"], {"probability": 0.0588, "tier": "high"})
+        self.assertEqual(plan["facts"], {"egfr": 19, "eating_less": True, "admission_glucose": 4.3})
         text = json.dumps(seen)
-        for hidden in ("probability", "0.0588", "reasons", "inputs", "lab_glur"):
+        for hidden in ("reasons", "inputs", "lab_glur", "aki"):
             self.assertNotIn(hidden, text)
 
     def test_a_routine_patient_or_an_unticked_box_gets_no_extra_checks(self):
@@ -325,7 +329,9 @@ class SharedStore(unittest.TestCase):
         seen = self.call("/api/state")                                                          # the nurse tablet
         self.assertEqual(seen["version"], 2)
         self.assertEqual(seen["state"]["signedAt"], "19:42")
-        self.assertEqual(seen["state"]["events"], [{"patient": "gupta", "type": "symptom", "detail": "shaky", "at": "03:10"}])
+        (event,) = seen["state"]["events"]
+        self.assertEqual(len(event.pop("id")), 8)
+        self.assertEqual(event, {"patient": "gupta", "type": "symptom", "detail": "shaky", "at": "03:10"})
 
     def test_the_server_keeps_the_demo_clock(self):
         for kind, detail in (("call", None), ("ack", None), ("reading", 3.6), ("nurse_flag", None)):
@@ -341,6 +347,40 @@ class SharedStore(unittest.TestCase):
         self.assertEqual(len(self.call("/api/state")["state"]["events"]), 1)
         self.assertEqual(self.call("/api/event", {"patient": "gupta", "type": "made_up"})["status"], 500)
         self.assertEqual(self.call("/api/state", {"patch": {"events": [], "night": False}})["state"]["events"], [])  # Reset demo
+
+    def test_nurse_actions_are_events_with_ids(self):
+        for kind, detail in (("given", "insulin_given:12"), ("doctor_alert", "glucose_below_4"), ("frequency", "every:1.5")):
+            state = self.call("/api/event", {"patient": "gupta", "type": kind, "detail": detail})["state"]
+        self.assertEqual([(e["type"], e["detail"]) for e in state["events"]],
+                         [("given", "insulin_given:12"), ("doctor_alert", "glucose_below_4"), ("frequency", "every:1.5")])
+        self.assertEqual(len({e["id"] for e in state["events"]}), 3)
+        self.assertEqual([e["at"] for e in state["events"]], ["19:41", "19:42", "19:42"])  # a frequency change takes no time
+
+    def test_a_symptom_report_carries_the_patients_report_as_an_object(self):
+        report = {"id": "r1", "time": "2026-12-11T03:02:00Z", "reporter": "family", "tapped": ["trembling", "sweating"],
+                  "text": None, "matched": [], "other": [], "ateLastMeal": "some", "ai": "done"}
+        state = self.call("/api/event", {"patient": "gupta", "type": "symptom_report", "detail": report})["state"]
+        self.assertEqual(state["events"][0]["detail"], report)
+        self.assertEqual((state["night"], state["clock"]), (True, "03:10"))              # a report starts the night
+        self.assertEqual(self.call("/api/event", {"patient": "gupta", "type": "symptom_report", "detail": "shaky"})["status"], 500)
+        self.assertEqual(self.call("/api/plans")["events"][0]["detail"]["tapped"], ["trembling", "sweating"])
+
+    def test_the_demo_tool_places_an_event_in_time_without_moving_the_clock(self):
+        self.call("/api/state", {"patch": {"clock": "22:00"}})
+        placed = self.call("/api/event", {"patient": "adeyemi", "type": "reading", "detail": "3.6", "at": "02:15"})["state"]
+        self.assertEqual((placed["events"][0]["at"], placed["clock"]), ("02:15", "22:00"))
+        stamped = self.call("/api/event", {"patient": "adeyemi", "type": "reading", "detail": "5.1", "at": "25:99"})["state"]
+        self.assertEqual((stamped["events"][1]["at"], stamped["clock"]), ("22:05", "22:05"))  # a bad time is ignored
+
+    def test_an_amend_corrects_an_event_without_rewriting_it(self):
+        original = self.call("/api/event", {"patient": "gupta", "type": "reading", "detail": "3.6"})["state"]["events"][0]
+        self.assertEqual(self.call("/api/event", {"patient": "gupta", "type": "amend", "detail": {"id": "nope", "at": "03:00"}})["status"], 500)
+        self.assertEqual(self.call("/api/event", {"patient": "gupta", "type": "amend", "detail": {"at": "03:00"}})["status"], 500)
+        state = self.call("/api/event", {"patient": "gupta", "type": "amend",
+                                         "detail": {"id": original["id"], "at": "03:00", "detail": "3.9"}})["state"]
+        self.assertEqual(state["events"][0], original)                                     # append-only
+        self.assertEqual(state["events"][1]["detail"], {"id": original["id"], "at": "03:00", "detail": "3.9"})
+        self.assertEqual(state["clock"], original["at"])                                   # a correction takes no time
 
     def test_a_patch_changes_only_what_it_names(self):
         self.call("/api/state", {"patch": {"dose": "12", "nurses": 2}})
