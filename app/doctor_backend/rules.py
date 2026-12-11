@@ -347,7 +347,7 @@ def _decide(med, cell, facts, note_lines):
     if note_lines:                           # Chapter 16 may apply: a judgement call, so it is shown, not applied
         out["passages"].append(_passage(CH16_CHECK))
         out["evidence"] += note_lines
-        out["caution"] = "Another guideline rule may conflict with this. See why."
+        out["caution"] = "Another guideline rule may conflict with this."
     if not cell:
         return out
     action = "continue"

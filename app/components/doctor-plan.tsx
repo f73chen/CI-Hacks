@@ -18,11 +18,11 @@ const doctorView = process.env.NEXT_PUBLIC_DOCTOR_VIEW_URL ?? "http://localhost:
 // The doctor's screen. One doctor view for the whole product: this page shows the plan server's.
 export function Doctor() {
   if (doctorView === "off") return <NoteAndRisk />;
-  const address = doctorView.endsWith("/") ? doctorView : `${doctorView}/`;
+  const local = doctorView.startsWith("http://localhost") || doctorView.startsWith("http://127.0.0.1");
   return <div className={styles.wrap}>
-    <p className={styles.where}>Doctor view from the plan server at {address}. If it is blank, start it with <code>python server.py</code> in
-      glycoguard-issue-pack. <a href={address} target="_blank" rel="noreferrer">Open in its own tab</a></p>
-    <iframe className={styles.frame} title="Doctor admission plan" src={`${address}?embed=1`} />
+    {local && <p className={styles.where}>Doctor view from the plan server at {doctorView}. If it is blank, start it with <code>python server.py</code> in
+      glycoguard-issue-pack. <a href={doctorView} target="_blank" rel="noreferrer">Open in its own tab</a></p>}
+    <iframe className={styles.frame} title="Doctor admission plan" src={`${doctorView}${doctorView.includes("?") ? "&" : "?"}embed=1`} />
   </div>;
 }
 

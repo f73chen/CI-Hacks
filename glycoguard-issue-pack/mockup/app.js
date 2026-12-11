@@ -21,7 +21,7 @@
   const LOCAL = ['loading', 'showNote', 'pdfNote'];               // what one screen is doing; never shared
   let shared = false, version = 0, waiting = 0, line = Promise.resolve();
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-  const call = (method, path, body) => fetch(path, { method, cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+  const call = (method, path, body) => fetch(path.replace(/^\//, ''), {   /* relative, so the page also works under /plan/ in the main app */ method, cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
     .then((r) => { if (!r.ok) throw new Error(path + ' answered ' + r.status); return r.json(); });
   function adopt(res) {
     const mine = {}; LOCAL.forEach((k) => { mine[k] = S[k]; });
