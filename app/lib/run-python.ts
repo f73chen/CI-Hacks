@@ -1,12 +1,24 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
+
+// PATIENT_PYTHON wins, then DOCTOR_PYTHON. Otherwise a .venv in app/ or the repo root, as the plan route
+// does, so the hosted container (which installs the packages in /srv/.venv) needs no setting. Then python3.
+function python() {
+  const set = process.env.PATIENT_PYTHON || process.env.DOCTOR_PYTHON;
+  if (set) return set;
+  const found = [".venv", path.join("..", ".venv")]
+    .flatMap((venv) => [path.join(venv, "bin", "python"), path.join(venv, "Scripts", "python.exe")])
+    .map((file) => path.join(process.cwd(), file))
+    .find(existsSync);
+  return found ?? "python3";
+}
 
 // Runs one patient_backend command, sends `input` on stdin, and returns its single JSON reply.
 // Python stderr is ignored, since tracebacks can hold request data.
 export function runPatientBackend(args: string[], input: Buffer | string, timeout: number): Promise<unknown> {
   return new Promise((resolve) => {
-    const python = process.env.PATIENT_PYTHON || process.env.DOCTOR_PYTHON || "python3";
-    const child = spawn(python, [path.join(process.cwd(), "patient_backend", "workflow.py"), ...args], {
+    const child = spawn(python(), [path.join(process.cwd(), "patient_backend", "workflow.py"), ...args], {
       stdio: ["pipe", "pipe", "ignore"],
       timeout,
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" }

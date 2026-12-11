@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { draftPlan, mockAssistant, runDoctorWorkflow } from "../lib/adapters";
 import type { ChatMessage, ClinicalObservation, PredictionResult, DoctorIntake, DoctorEvent, DoctorReport, Draft, Evidence, SymptomId, SymptomReport } from "../lib/contracts";
 import { admission, patient } from "../lib/fixture";
@@ -74,6 +74,14 @@ function useDemoState(guptaNote: string) {
 
   const [reports, setReports] = useState<SymptomReport[]>([]);
   const [patientMode, setPatientMode] = useState<PatientMode>("demo");
+
+  // Start in live mode when the server has live patient AI, as on the hosted demo.
+  useEffect(() => {
+    fetch("/api/patient/status", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((status: { live?: boolean }) => { if (status.live) setPatientMode("live"); })
+      .catch(() => undefined);
+  }, []);
 
   function updateReport(id: string, change: (report: SymptomReport) => SymptomReport) {
     setReports((previous) => previous.map((report) => report.id === id ? change(report) : report));

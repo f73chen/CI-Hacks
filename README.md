@@ -40,6 +40,8 @@ cd app/doctor_backend && ../../.venv/bin/python -m unittest
 cd ../../glycoguard-issue-pack && ../.venv/bin/python -m unittest tests.test_server && node mockup/logic.test.js
 ```
 
+**Hosted demo (Railway or any Docker host):** the repo's `Dockerfile` runs the whole app, with Admin, Doctor, Nurse, and Patient on one address and the doctor's plan server beside it. Set `CO_API_KEY` in the host's variables, never in a file. With the key, the container builds the guideline index when it starts (about 30 s), and every view runs live: note reading, AI suggestions with guideline sources, speech, matching, and translation. Without it, the views fall back to their saved and offline results.
+
 To put it on Vercel, run `npx vercel` from the repo root and keep the root directory as `./`. Guideline search is off there, because the index isn't uploaded.
 
 ## Start here
