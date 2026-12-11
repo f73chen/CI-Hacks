@@ -2,7 +2,7 @@
 
 For whoever builds the nurse view or the bedside card. It says what the doctor view publishes, how to read it, and how to send events back.
 
-On `main` the app has the doctor view only. A working nurse list and bedside card built on this same schema are on the `nurse-view` branch, if you want something to compare against.
+The mock-up on `main` has the doctor view only. An older nurse list and bedside card built on this schema are kept as the tag `archive/nurse-view`, if you want something to compare against.
 
 ## How it flows
 
@@ -95,7 +95,7 @@ The full list is in `glycoguard-issue-pack/AGENTS.md` and the screen-by-screen r
 
 ## What is not here yet
 
-- Only one real plan exists (the note the doctor read). The other ward patients on the `nurse-view` branch are invented sample data that lives in the page.
+- Only one real plan exists (the note the doctor read).
 - The server keeps everything in memory. Restarting it clears the plan and the events.
 - No snapshot of the signed plan is kept while the doctor edits, which is why `changes_pending` exists.
 - `GET /api/state` returns the doctor page's whole working state, including the risk number. It is for the doctor page; its shape can change without notice.
