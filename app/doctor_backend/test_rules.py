@@ -7,15 +7,23 @@ from pathlib import Path
 
 import endpoints
 from model import Unavailable
-from rules import band, decide_meds
+from rules import TABLE2, band, cell_for, decide_meds
 
 PACK = Path(__file__).resolve().parent.parent.parent / "glycoguard-issue-pack"
 SAMPLE = json.loads((PACK / "fixtures" / "extract.json").read_text(encoding="utf-8"))
 MEDS, FACTS = SAMPLE["home_meds"], SAMPLE["facts"]
 CASES = {"gupta": FACTS, "no note lines": {**FACTS, "to_confirm": []}, "no heart failure": {**FACTS, "heart_failure": False},
          "better kidneys": {**FACTS, "egfr": 50}, "eGFR unknown": {**FACTS, "egfr": None, "admission_glucose": None}}
+OTHERS = [{"key": "gliclazide", "drug": "Gliclazide", "cls": "sulfonylurea", "home_dose": "80 mg twice daily", "daily_mg": 160},
+          {"key": "sitagliptin", "drug": "Sitagliptin", "cls": "dpp4", "home_dose": "100 mg once daily", "daily_mg": 100},
+          {"key": "saxagliptin", "drug": "Saxagliptin", "cls": "dpp4", "home_dose": "2.5 mg once daily", "daily_mg": 2.5},
+          {"key": "acarbose", "drug": "Acarbose", "cls": "acarbose", "home_dose": "50 mg three times daily", "daily_mg": 150},
+          {"key": "semaglutide", "drug": "Semaglutide", "cls": "glp1", "home_dose": "1 mg weekly"},
+          {"key": "insulin_other", "drug": "Insulin aspart", "cls": "insulin_other", "home_dose": "4 units with meals"}]
+CASES.update({f"eGFR {e}": {**FACTS, "egfr": e} for e in (75, 60, 50, 44.5, 35, 27, 22, 15, 10)})
 SCRIPT = """const L = require(process.argv[1]); const x = JSON.parse(process.argv[2]); const out = {};
 for (const [name, facts] of Object.entries(x.cases)) out[name] = L.decideMeds(x.meds, facts);
+out.table = L.TABLE2;
 console.log(JSON.stringify(out));"""
 
 
@@ -32,12 +40,13 @@ class SameAsTheMockUp(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "needs node to run mockup/logic.js")
     def test_same_list_as_logic_js(self):
         run = subprocess.run(["node", "-e", SCRIPT, str(PACK / "mockup" / "logic.js"),
-                              json.dumps({"meds": MEDS, "cases": CASES})],
+                              json.dumps({"meds": MEDS + OTHERS, "cases": CASES})],
                              capture_output=True, text=True, check=True, timeout=30)
         expected = json.loads(run.stdout)
         for name, facts in CASES.items():
-            self.assertEqual(shown(decide_meds(MEDS, facts)), expected[name], name)
-        self.assertEqual(shown(endpoints.decide({"home_meds": MEDS, "facts": FACTS})), expected["gupta"])
+            self.assertEqual(shown(decide_meds(MEDS + OTHERS, facts)), expected[name], name)
+        self.assertEqual(shown(endpoints.decide({"home_meds": MEDS + OTHERS, "facts": FACTS})), expected["gupta"])
+        self.assertEqual(TABLE2, expected["table"])              # one table, typed in twice
 
 
 class Rules(unittest.TestCase):
@@ -79,15 +88,32 @@ class Rules(unittest.TestCase):
             self.assertNotRegex(told, r"\\d+\\s*(units?|%)")
 
     def test_what_the_table_does_not_cover_is_left_to_the_doctor(self):
-        unknown = [{"key": "gliclazide", "drug": "Gliclazide", "cls": "sulfonylurea", "home_dose": "80 mg twice daily"}]
-        decision = by_drug(CASES["no note lines"], unknown)["gliclazide"]
+        unknown = [{"key": "made_up_drug", "drug": "Made-up drug", "cls": "tzd", "home_dose": "80 mg twice daily"}]
+        decision = by_drug(CASES["no note lines"], unknown)["made_up_drug"]
         self.assertEqual((decision["action"], decision["status"], decision["passages"]), (None, "doctor_choice", []))
-        self.assertIsNone(by_drug(CASES["better kidneys"])["metformin"]["action"])
+        self.assertIsNone(by_drug(CASES["eGFR unknown"])["metformin"]["action"])
+        self.assertEqual(by_drug(CASES["better kidneys"])["metformin"]["action"], "continue")   # 1,000 a day, limit 2,550
         no_total = [{k: v for k, v in MEDS[1].items() if k != "daily_mg"}]
         self.assertEqual(by_drug(meds=no_total)["metformin"]["action"], None)
-        self.assertEqual([band(e) for e in (None, 75, 60, 59, 45, 30, 29, 15, 14)],
-                         [None, "60 or above", "60 or above", "45 to 59", "45 to 59", "30 to 44", "15 to 29",
-                          "15 to 29", "under 15"])
+        self.assertEqual([band(e) for e in (None, 75, 60, 59, 45, 30, 29, 25, 24, 20, 19, 15, 14)],
+                         [None, "60 or above", "60 or above", "45 to 59", "45 to 59", "30 to 44", "25 to 29", "25 to 29",
+                          "20 to 24", "20 to 24", "15 to 19", "15 to 19", "under 15 or dialysis"])
+
+    def test_table_2_as_read_from_its_picture(self):
+        def cells(key, cls, *egfrs):
+            return [(c or {}).get("limit_mg_per_day") or (c or {}).get("effect") for c in (cell_for({"key": key, "cls": cls}, e) for e in egfrs)]
+        self.assertEqual(cells("metformin", "metformin", 60, 45, 30, 25, 20, 15, 10), [2550, 2550, 1000, 500, 500, 500, "avoid"])
+        self.assertEqual(cells("empagliflozin", "sglt2", 60, 45, 30, 25, 20, 15, 10), [25, 25, 25, 10, 10, "continue", "continue"])
+        self.assertEqual(cells("dapagliflozin", "sglt2", 60, 25, 20, 10), [10, 10, "continue", "continue"])
+        self.assertEqual(cells("canagliflozin", "sglt2", 60, 45, 30, 25, 10), [300, 100, 100, "continue", "continue"])
+        self.assertEqual(cells("sitagliptin", "dpp4", 45, 30, 25, 10), [100, 50, 25, 25])
+        self.assertEqual(cells("glyburide", "sulfonylurea", 60, 45, 10), [20, "avoid", "avoid"])
+        self.assertEqual(cells("insulin_basal", "insulin_basal", 60, 45, 30, 10), ["none", "none", "reduce", "reduce"])
+        self.assertEqual(cells("repaglinide", "meglitinide", 15, 10), ["reduce", None])
+        self.assertEqual({len(row) for row in TABLE2["drugs"].values()}, {len(TABLE2["bands"])})
+        self.assertEqual(cell_for({"key": "metformin", "cls": "metformin"}, 19)["text"], "At eGFR 15 to 19: at most 500 mg a day.")
+        self.assertEqual(cell_for({"key": "metformin", "cls": "metformin"}, 60)["text"],
+                         "At eGFR 60 or above: at most 2,550 mg a day. (2,000 mg for extended release)")
 
     def test_every_passage_says_where_it_comes_from(self):
         for decision in decide_meds(MEDS, FACTS):
