@@ -12,7 +12,7 @@ import demo
 import workflow
 from checks import clean_matches, content_words, pick_translation, quote_in_text, same_meaning
 from symptoms import IDS
-from workflow import process, transcribe
+from workflow import match_words, process, transcribe
 
 WAV = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 32
 
@@ -164,6 +164,41 @@ class ProcessTests(unittest.TestCase):
             self.assertEqual(len(other), len(result["other"]))
 
 
+class MatchWordsTests(unittest.TestCase):
+    """The quick match that ticks cards from English speech before the patient sends."""
+
+    def payload(self, text, language="en", tapped=()):
+        return {"text": text, "language": language, "reporter": "patient", "tapped": list(tapped)}
+
+    def test_fast_match_caps_thinking_and_tries_once(self):
+        from steps import FAST_THINKING, Unavailable
+
+        fake = FakeCohere(matches=[{"matched": [{"symptom": "trembling", "quote": "shaky"},
+                                                {"symptom": "sweating", "quote": "drenched"}], "other": []}])
+        result = match_words(self.payload("I feel shaky and sweaty", tapped=["sweating"]), "live", fake)
+        self.assertEqual(result, {"matched": [{"symptom": "trembling", "quote": "shaky", "alsoTapped": False}],
+                                  "other": [], "notes": []})
+        call = fake.calls[0]
+        self.assertEqual(call["thinking"], {"type": "enabled", "token_budget": FAST_THINKING})
+        self.assertEqual(call["request_options"], {"timeout": 8})
+        fake = FakeCohere(matches=[reply("{", finish="MAX_TOKENS"), {"matched": [], "other": []}])
+        with self.assertRaises(Unavailable):
+            match_words(self.payload("I feel shaky"), "live", fake)
+        self.assertEqual(len(fake.calls), 1)
+
+    def test_hindi_is_refused(self):
+        for payload in (self.payload("mujhe chakkar aa raha hai", "hi"), self.payload("मुझे चक्कर आ रहा है")):
+            with self.assertRaises(ValueError):
+                match_words(payload, "demo")
+
+    def test_offline_demo(self):
+        result = match_words(self.payload(demo.TRANSCRIPT, tapped=["sweating"]), "demo")
+        self.assertEqual([(m["symptom"], m["alsoTapped"]) for m in result["matched"]],
+                         [("trembling", False), ("sweating", True), ("palpitations", False)])
+        self.assertIn("Offline demo", result["notes"][0])
+        self.assertIn("error", match_words(self.payload("Something else"), "demo"))
+
+
 class TranscribeTests(unittest.TestCase):
     def test_only_small_wav_files_are_accepted(self):
         for bad in (b"", b"OggS" + b"\x00" * 40, WAV[:8] + b"WEBM" + WAV[12:], b"RIFF" + b"\x00" * 4 + b"WAVE" + b"\x00" * 2_000_000):
@@ -195,6 +230,8 @@ class CommandLineTests(unittest.TestCase):
         self.assertEqual(self.run_main(["process", "demo"], b"{bad json")[1],
                          {"error": "The report or recording wasn't valid."})
         self.assertEqual(self.run_main(["transcribe", "demo"], WAV)[1]["text"], demo.TRANSCRIPT)
+        body = json.dumps({"text": demo.TRANSCRIPT, "language": "en", "reporter": None, "tapped": []})
+        self.assertEqual(len(self.run_main(["match", "demo"], body.encode())[1]["matched"]), 3)
         self.assertEqual(self.run_main(["nope", "demo"], b""), (2, None))
 
     def test_live_without_a_key_explains_itself(self):

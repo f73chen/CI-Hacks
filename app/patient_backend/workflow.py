@@ -1,6 +1,8 @@
-"""Entry point for the patient report: `workflow.py process|transcribe demo|live`.
+"""Entry point for the patient report: `workflow.py process|match|transcribe demo|live`.
 
-process reads report JSON on stdin. transcribe reads WAV bytes on stdin.
+process reads report JSON on stdin and translates and matches it after sending. match reads the same JSON
+for English speech and matches it quickly, so the patient sees cards ticked before sending.
+transcribe reads WAV bytes on stdin.
 Both print one JSON object: the result, or {"error": "..."} with a message that's safe to show.
 """
 import json
@@ -56,6 +58,23 @@ def process(payload, mode, co=None):
     return {"english": english, "matched": matched, "other": other, "notes": notes}
 
 
+def match_words(payload, mode, co=None):
+    """Tick cards from English speech before sending. Speech is English only, so Hindi is refused."""
+    text, language, reporter, tapped = validate(payload)
+    if language != "en" or has_devanagari(text):
+        raise ValueError
+    if mode == "demo":
+        known = demo.lookup(text)
+        if known is None:
+            return {"error": "Offline demo only has results for the demo messages. Choose Live in Admin."}
+        matched, other = clean_matches(known, text, tapped)
+        return {"matched": matched, "other": other, "notes": [DEMO_NOTE]}
+    from steps import client, match
+
+    matched, other = match(co or client(), text, reporter, tapped, fast=True)
+    return {"matched": matched, "other": other, "notes": []}
+
+
 def transcribe(audio, mode, co=None):
     if not audio or len(audio) > MAX_AUDIO or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
         raise ValueError
@@ -71,13 +90,14 @@ def transcribe(audio, mode, co=None):
 
 def main():
     args = sys.argv[1:]
-    if len(args) != 2 or args[0] not in ("process", "transcribe") or args[1] not in ("demo", "live"):
+    if len(args) != 2 or args[0] not in ("process", "match", "transcribe") or args[1] not in ("demo", "live"):
         return 2
     from steps import Unavailable
 
     try:
-        if args[0] == "process":
-            result = process(json.loads(sys.stdin.buffer.read().decode("utf-8")), args[1])
+        if args[0] in ("process", "match"):
+            step = process if args[0] == "process" else match_words
+            result = step(json.loads(sys.stdin.buffer.read().decode("utf-8")), args[1])
         else:
             result = transcribe(sys.stdin.buffer.read(), args[1])
     except Unavailable as error:

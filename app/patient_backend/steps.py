@@ -41,6 +41,11 @@ MATCH_SCHEMA = {"type": "object", "required": ["matched", "other"], "properties"
 
 WRITERS = {"patient": "the patient", "family": "a family member, writing about the patient", None: "the patient"}
 
+# Thinking-token cap for ticking cards from speech while the patient waits. In a Dec 11 test of 17 fictional
+# messages run twice, Command A+ with this cap got 32 of 34 right (median 2.5 s, slowest 3.9 s) and ticked no
+# wrong card. Uncapped it got 51 of 51 but sometimes took over 10 s.
+FAST_THINKING = 512
+
 
 def client():
     import cohere
@@ -103,8 +108,11 @@ def translate(co, text, tries=3):
     return reading, alternatives
 
 
-def match(co, text, reporter, tapped):
-    """Match English text to the symptom list. Code drops any match whose quote isn't in the text."""
+def match(co, text, reporter, tapped, fast=False):
+    """Match English text to the symptom list. Code drops any match whose quote isn't in the text.
+
+    fast caps the model's thinking and makes one attempt, for ticking cards while the patient waits.
+    """
     from pydantic import BaseModel, ValidationError
 
     class Match(BaseModel):
@@ -120,12 +128,13 @@ def match(co, text, reporter, tapped):
 
     payload = {"writer": WRITERS[reporter], "symptoms": [{"id": i, "meaning": m} for i, m in SYMPTOMS],
                "message": text}
-    for _ in range(2):
+    options = {"thinking": {"type": "enabled", "token_budget": FAST_THINKING}, "max_tokens": 1500,
+               "request_options": {"timeout": 8}} if fast else {"max_tokens": 3000, "request_options": {"timeout": 30}}
+    for _ in range(1 if fast else 2):
         response = call(co.chat, model=os.environ.get("COHERE_CHAT_MODEL", "command-a-plus-05-2026"),
                         messages=[{"role": "system", "content": MATCH_SYSTEM},
                                   {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-                        response_format={"type": "json_object", "json_schema": MATCH_SCHEMA},
-                        max_tokens=3000, request_options={"timeout": 30})
+                        response_format={"type": "json_object", "json_schema": MATCH_SCHEMA}, **options)
         if response.finish_reason != "COMPLETE":
             continue
         try:
