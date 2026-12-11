@@ -170,8 +170,7 @@
   /* ---------- shell ---------- */
   const EMBED = new URLSearchParams(location.search).has('embed');   // shown inside the Next.js app's /doctor page, which has its own header
   if (EMBED) document.body.classList.add('embed');
-  let mainApp = '';                                                  // where the nurse and patient views run (GET /api/config)
-  const VIEWS = [['doctor', 'Doctor'], ['nurse', 'Nurse'], ['patient', 'Patient']];   // the tab is this screen's own choice (the address's #part), never shared
+  let mainApp = null;                                                // where the admin, nurse and patient pages run (GET /api/config)
   /* The doctor view only. The nurse and patient views are in the Next.js app (app/). A nurse or bedside
      screen reads the signed plan from GET /api/plans (docs/nurse-handoff.md). */
   function render() {
@@ -180,15 +179,13 @@
     const root = document.getElementById('app');
     const dkey = (d) => ((d.closest('.card') || d).querySelector('b') || {}).textContent + '|' + d.querySelector('summary').textContent;
     const opened = [...root.querySelectorAll('details[open]')].map(dkey);   // a redraw must not close what the doctor opened
-    const view = VIEWS.some((v) => v[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'doctor';
-    document.getElementById('tabs').innerHTML = VIEWS.map(([id, name]) => `<a href="#${id}" class="${id === view ? 'on' : ''}" ${id === view ? 'aria-current="page"' : ''}>${name}</a>`).join('');
-    root.className = 'one ' + view;
-    root.innerHTML = view === 'doctor' ? `<section class="view v-doctor">${doctor()}</section>`
-      : `<section class="view"><h1>${view === 'nurse' ? 'Nurse' : 'Patient'} view</h1><p class="soon">This mock-up has the doctor view only. The nurse and patient views are in the main app.</p>${mainApp ? `<p><a class="srclink" href="${esc(mainApp)}/${view}">Open the ${view} view in the main app <span aria-hidden="true">↗</span></a></p><p class="muted">The main app must be running at ${esc(mainApp)}. It does not yet read the plan signed here.</p>` : ''}</section>`;
+    // No tabs here: the admin page of the main app is where a person switches between views.
+    document.getElementById('tabs').innerHTML = mainApp !== null ? `<a href="${esc(mainApp)}/admin">Back to Admin</a>` : '';
+    root.className = 'one doctor';
+    root.innerHTML = `<section class="view v-doctor">${doctor()}</section>`;
     root.querySelectorAll('details').forEach((d) => { if (opened.includes(dkey(d))) d.open = true; });
     if (id) { const el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   }
-  window.addEventListener('hashchange', () => render());
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-act]');
     if (t && A[t.dataset.act] && !t.disabled) A[t.dataset.act](t.dataset.arg);
@@ -205,7 +202,9 @@
   if (location.protocol.indexOf('http') === 0) call('GET', '/api/config').then((res) => { mainApp = res.main_app || ''; render(); }).catch(() => {});
   if (location.protocol.indexOf('http') === 0) call('GET', '/api/state').then((res) => {
     shared = true;
-    if (res.version) adopt(res); else send('/api/state', { patch: sharable(S) });      // the first screen in sets the start
+    // A server that has just started means a new demo: begin clean, and never send up what this browser
+    // saved from an earlier run (an old signed plan would reach the nurse list).
+    if (res.version) adopt(res); else { S = fresh(); keep(); render(); send('/api/state', { patch: sharable(S) }); }
     setInterval(() => { if (!waiting) call('GET', '/api/state').then((now) => { if (!waiting && now.version !== version) adopt(now); }).catch(() => {}); }, 1000);
   }).catch(() => {});                                                                   // no shared store here: stay in this browser
 })();
