@@ -79,7 +79,7 @@ def answer_text(response):
 
 def transcribe(co, audio):
     response = call(co.audio.transcriptions.create,
-                    model=os.environ.get("COHERE_TRANSCRIBE_MODEL", "cohere-transcribe-03-2026"),
+                    model=os.environ.get("COHERE_TRANSCRIBE_MODEL", "cohere-transcribe-2.0"),
                     language="en", file=("speech.wav", audio, "audio/wav"), request_options={"timeout": 25})
     return response.text.strip()
 
