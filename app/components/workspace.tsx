@@ -26,17 +26,17 @@ export function Workspace({ role }: { role: Role }) {
             {role === "admin" ? "Admin" : "Back to Admin"}
           </Link>
         </nav>
-        <span className={styles.currentRole}>{roleName} view · demo</span>
+        <span className={styles.currentRole}>{roleName} view</span>
       </div>
     </header>
     <div className={styles.container}>
-      <aside className={styles.notice}><strong>Research prototype</strong> · Synthetic data only · Clinician review required</aside>
+      {role !== "nurse" && <aside className={styles.notice}><strong>Research prototype</strong> · Synthetic data only · Clinician review required</aside>}
       <main>
         {role === "admin" ? <Admin /> : loaded ? <>
           {(role === "nurse" || role === "patient") && <div className="page-title">
-            <div className="eyebrow">{role === "patient" ? "Your hospital stay" : "Inpatient diabetes · synthetic case"}</div>
+            {role === "patient" && <div className="eyebrow">Your hospital stay</div>}
             <h1>{role === "nurse" ? "Bedside monitoring" : "How are you feeling?"}</h1>
-            <p>{role === "nurse" ? "Review the case and record observations from this stay." : "Tell your nurse about anything you feel now."}</p>
+            <p>{role === "nurse" ? "Signed plans, bedside reports, glucose readings and actions." : "Tell your nurse about anything you feel now."}</p>
           </div>}
           {role === "doctor" ? <Doctor /> : role === "nurse" ? <Nurse /> : <PatientView />}
         </> : <section className={styles.empty}>
