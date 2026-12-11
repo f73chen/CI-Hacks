@@ -46,8 +46,9 @@ class Rules(unittest.TestCase):
         self.assertEqual({key: d["action"] for key, d in meds.items()},
                          {"insulin_basal": "reduce", "metformin": "reduce", "empagliflozin": "continue",
                           "linagliptin": "continue"})
-        self.assertEqual((meds["metformin"]["reduce_label"], meds["metformin"]["dose_limit"]),
-                         ("Reduce to 500 mg a day", "at most 500 mg a day"))
+        self.assertEqual((meds["metformin"]["dose_default"], meds["metformin"]["dose_unit"], meds["metformin"]["dose_limit"]),
+                         ("500", "mg a day", "at most 500 mg a day"))
+        self.assertEqual([meds[k]["dose_default"] for k in ("insulin_basal", "empagliflozin", "linagliptin")], [None] * 3)
         self.assertEqual(by_drug(meds=[{**MEDS[1], "daily_mg": 500}])["metformin"]["action"], "continue")
 
     def test_chapter_16_is_shown_not_applied(self):

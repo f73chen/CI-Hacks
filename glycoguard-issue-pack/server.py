@@ -14,6 +14,7 @@ thing, then flip the matching flag in mockup/api.js (Api.LIVE) to true:
 import json
 import os
 import sys
+import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -78,12 +79,80 @@ def _placed(passage):
     return {**passage, "section": section, "url": url}
 
 
-ROUTES = {"/api/extract": extract, "/api/predict": predict, "/api/decide": decide, "/api/explain": explain}
+# ---- shared store (issue D3) --------------------------------------------------------------------
+# One plan state for every screen, kept in memory: a nurse tablet and a bedside tablet pointed at
+# this server see the same thing. The state has the shape mockup/app.js already uses. Each change
+# raises `version`, and screens ask for the state about once a second. Restarting the server clears it.
+_lock = threading.Lock()
+_store = {"version": 0, "state": {}}
+EVENT_TYPES = ("symptom", "call", "cancel_call", "ack", "reading", "nurse_flag", "remove_flag")
+
+
+def _snapshot():
+    return json.loads(json.dumps(_store))
+
+
+def read_state(body=None):
+    """-> {"version": int, "state": {...}}. Version 0 means no screen has set anything yet."""
+    with _lock:
+        return _snapshot()
+
+
+def patch_state(body):
+    """body: {"patch": {...}}. Merges the given fields into the state. Events are append-only:
+    a patch may clear them (Reset demo) but never rewrite them; new ones go through add_event()."""
+    patch = body.get("patch") if isinstance(body, dict) else None
+    if not isinstance(patch, dict) or patch.get("events") not in (None, []):
+        raise ValueError("patch must be an object, and it cannot rewrite events")
+    with _lock:
+        _store["state"].update(patch)
+        _store["version"] += 1
+        return _snapshot()
+
+
+def _later(clock, minutes):
+    hours, mins = (int(part) for part in clock.split(":"))
+    total = hours * 60 + mins + minutes
+    return f"{total // 60 % 24:02d}:{total % 60:02d}"
+
+
+def add_event(body):
+    """body: {"patient": id, "type": one of EVENT_TYPES, "detail": text or null}. Appends one event,
+    stamped with the demo clock here so two screens cannot disagree about the order."""
+    if not isinstance(body, dict) or body.get("type") not in EVENT_TYPES or not isinstance(body.get("patient"), str):
+        raise ValueError("an event needs a patient and a known type")
+    kind, detail = body["type"], body.get("detail")
+    with _lock:
+        state = _store["state"]
+        # Evening until the first bedside event, then the clock jumps to 03:10 and moves a little each time.
+        if not state.get("night") and kind in ("symptom", "call"):
+            state["night"], state["clock"] = True, "03:10"
+        else:
+            state["clock"] = _later(state.get("clock", "19:40"), {"call": 2, "ack": 1, "reading": 5}.get(kind, 1))
+        state["events"] = state.get("events", []) + [{
+            "patient": body["patient"], "type": kind, "detail": None if detail is None else str(detail)[:40],
+            "at": state["clock"]}]
+        _store["version"] += 1
+        return _snapshot()
+
+
+ROUTES = {"/api/extract": extract, "/api/predict": predict, "/api/decide": decide, "/api/explain": explain,
+          "/api/state": patch_state, "/api/event": add_event}
 
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=os.path.join(ROOT, "mockup"), **kw)
+
+    def do_GET(self):
+        if self.path.split("?")[0] == "/api/state":
+            return self._json(read_state(), 200)
+        return super().do_GET()
+
+    def end_headers(self):
+        if not self.path.startswith("/api/"):  # page files: always the newest copy, never the browser's old one
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
 
     def do_POST(self):
         fn = ROUTES.get(self.path)
@@ -96,15 +165,25 @@ class Handler(SimpleHTTPRequestHandler):
             out, code = {"error": str(e)}, 501
         except Exception as e:  # show the reason on the page's console instead of a silent failure
             out, code = {"error": repr(e)}, 500
+        self._json(out, code)
+
+    def _json(self, out, code):
         data = json.dumps(out).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
+    def log_message(self, format, *args):
+        if "/api/state" not in str(args[0] if args else ""):  # the once-a-second state check would flood the terminal
+            super().log_message(format, *args)
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
-    print(f"GlycoGuard mock-up on http://localhost:{port}/")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    # HOST=0.0.0.0 lets a tablet or phone on the same network open it, for the nurse and bedside screens.
+    host = os.environ.get("HOST", "127.0.0.1")
+    print(f"GlycoGuard mock-up on http://localhost:{port}/" + ("  (open to this network)" if host != "127.0.0.1" else ""))
+    ThreadingHTTPServer((host, port), Handler).serve_forever()

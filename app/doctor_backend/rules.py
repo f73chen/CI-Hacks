@@ -75,7 +75,9 @@ def _decide(med, cell, facts, note_lines):
            "status_text": "No stored rule for this drug at this kidney level. Your choice.", "caution": None,
            "passages": [_passage(cell)] if cell else [], "evidence": [],
            "options": {"hold": True, "reduce": True, "continue": True},
-           "reduce_label": "Reduce", "needs_dose": False, "dose_limit": None}
+           "reduce_label": "Change dose", "needs_dose": False, "dose_limit": None,
+           "dose_unit": "units once daily" if str(med["cls"]).startswith("insulin") else "mg a day",
+           "dose_default": None}  # only ever the table's own limit, and never for an insulin
     if facts.get("egfr") is not None:
         out["evidence"].append(f"eGFR {_number(facts['egfr'])}")
 
@@ -113,7 +115,7 @@ def _decide(med, cell, facts, note_lines):
             return out
         if daily > limit:
             action = "reduce"
-            out["reduce_label"] = f"Reduce to {limit} mg a day"
+            out["dose_default"] = str(limit)
     elif cell["effect"] == "avoid":
         action = "hold"
     return suggest(action, f"The rule suggests {action}.")

@@ -41,7 +41,8 @@
       var cell = cells[m.key] || cells[m.cls] || null;
       var out = { key: m.key, drug: m.drug, cls: m.cls, home_dose: m.home_dose, action: null, status: 'doctor_choice',
         status_text: 'No stored rule for this drug at this kidney level. Your choice.', caution: null,
-        passages: [], evidence: [], options: { hold: true, reduce: true, continue: true }, reduce_label: 'Reduce', needs_dose: false, dose_limit: null };
+        passages: [], evidence: [], options: { hold: true, reduce: true, continue: true }, reduce_label: 'Change dose', needs_dose: false, dose_limit: null,
+        dose_unit: isInsulin(m.cls) ? 'units once daily' : 'mg a day', dose_default: null };
       if (cell) out.passages.push({ source: cell.source, text: cell.text });
       if (facts.egfr != null) out.evidence.push('eGFR ' + facts.egfr);
 
@@ -67,7 +68,7 @@
       if (cell.effect === 'limit') {
         out.dose_limit = 'at most ' + cell.limitMgPerDay + ' mg a day';
         if (m.daily_mg == null) { out.status_text = 'Her daily dose could not be worked out from the note. Your choice.'; return out; }
-        if (m.daily_mg > cell.limitMgPerDay) { out.action = 'reduce'; out.reduce_label = 'Reduce to ' + cell.limitMgPerDay + ' mg a day'; }
+        if (m.daily_mg > cell.limitMgPerDay) { out.action = 'reduce'; out.dose_default = String(cell.limitMgPerDay); }   // the table's own limit, shown in the box
         else out.action = 'continue';
       } else if (cell.effect === 'avoid') out.action = 'hold';
       else out.action = 'continue';
@@ -77,12 +78,19 @@
     });
   }
 
-  /* Sign is allowed only when every medicine has a choice and a reduced insulin has a dose typed in. */
-  function signCheck(meds, picked, dose) {
+  /* The dose in a medicine's box: what the doctor typed, else the table's limit where there is one.
+     An insulin never has a default: the guidelines give no amount, so none is suggested. */
+  function doseFor(m, doses) {
+    var typed = (doses || {})[m.key];
+    return String(typed != null ? typed : (m.dose_default || '')).trim();
+  }
+
+  /* Sign is allowed only when every medicine has a choice and every changed dose is filled in. */
+  function signCheck(meds, picked, doses) {
     var missing = meds.filter(function (m) { return !(picked[m.key] || m.action); }).length;
     if (missing) return { ready: false, hint: 'Choose what to do with ' + missing + (missing === 1 ? ' medicine.' : ' medicines.') };
-    var needDose = meds.some(function (m) { return m.needs_dose && (picked[m.key] || m.action) === 'reduce'; });
-    if (needDose && !String(dose || '').trim()) return { ready: false, hint: 'Enter the new insulin dose.' };
+    var noDose = meds.filter(function (m) { return (picked[m.key] || m.action) === 'reduce' && !doseFor(m, doses); });
+    if (noDose.length) return { ready: false, hint: 'Enter the new dose for ' + noDose[0].drug.toLowerCase() + '.' };
     return { ready: true, hint: 'Everything is chosen. Ready to sign.' };
   }
 
@@ -125,6 +133,6 @@
       overbooked: need > have ? { needed_minutes: need, available_minutes: have } : null };
   }
 
-  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, rankQueue: rankQueue, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
+  var api = { band: band, decideMeds: decideMeds, signCheck: signCheck, doseFor: doseFor, rankQueue: rankQueue, CONFIRM_ID: CONFIRM_ID, KIDNEY: KIDNEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

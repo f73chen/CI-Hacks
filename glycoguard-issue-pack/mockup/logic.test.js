@@ -14,7 +14,8 @@ const by = (list) => Object.fromEntries(list.map((m) => [m.key, m]));
 const list = L.decideMeds(meds, facts);
 let d = by(list);
 assert.equal(d.insulin_basal.action, 'reduce'); assert.equal(d.insulin_basal.options.hold, false); assert.equal(d.insulin_basal.needs_dose, true);
-assert.equal(d.metformin.action, 'reduce'); assert.equal(d.metformin.reduce_label, 'Reduce to 500 mg a day');
+assert.equal(d.metformin.action, 'reduce'); assert.equal(d.metformin.dose_default, '500'); assert.equal(d.metformin.dose_unit, 'mg a day');
+assert.equal(d.insulin_basal.dose_default, null); assert.equal(d.insulin_basal.dose_unit, 'units once daily');   // never an insulin amount
 assert.equal(d.empagliflozin.action, 'continue'); assert.equal(d.linagliptin.action, 'continue');
 ['metformin', 'empagliflozin', 'linagliptin'].forEach((k) => { assert.equal(d[k].passages.length, 2); assert.ok(d[k].caution); });   // Chapter 16 is shown, not applied
 assert.deepEqual(d.metformin.evidence, ['eGFR 19', 'Takes 1,000 mg a day', '"Her oral intake has been reduced over the past 3 days"', '"acute kidney injury on chronic kidney disease"']);
@@ -24,9 +25,12 @@ assert.ok(!JSON.stringify(Object.assign({}, d.insulin_basal, { home_dose: '' }))
 assert.equal(by(L.decideMeds(meds, { egfr: 19 })).linagliptin.caution, null);          // nothing in the note, nothing to caution about
 assert.equal(by(L.decideMeds(meds, { egfr: 50 })).metformin.action, null);              // no stored rule: the doctor chooses
 
-assert.equal(L.signCheck(list, {}, '').hint, 'Enter the new insulin dose.');
-assert.equal(L.signCheck(list, {}, '12').ready, true);
-assert.equal(L.signCheck(L.decideMeds(meds, { egfr: 50 }), {}, '12').hint, 'Choose what to do with 3 medicines.');
+assert.equal(L.signCheck(list, {}, {}).hint, 'Enter the new dose for insulin glargine.');
+assert.equal(L.signCheck(list, {}, { insulin_basal: '12' }).ready, true);                                   // metformin's box holds the table's 500
+assert.equal(L.signCheck(list, {}, { insulin_basal: '12', metformin: ' ' }).hint, 'Enter the new dose for metformin.');
+assert.equal(L.signCheck(list, { linagliptin: 'reduce' }, { insulin_basal: '12' }).hint, 'Enter the new dose for linagliptin.');
+assert.equal(L.signCheck(list, { linagliptin: 'reduce' }, { insulin_basal: '12', linagliptin: '2.5' }).ready, true);
+assert.equal(L.signCheck(L.decideMeds(meds, { egfr: 50 }), {}, { insulin_basal: '12' }).hint, 'Choose what to do with 3 medicines.');
 
 const ward = [
   { id: 'okafor', bed: '9', rank: 1, signed: true, extra_checks: ['23:30', '02:30'] },

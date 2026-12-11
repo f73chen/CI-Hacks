@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -145,6 +146,58 @@ class Step4Explain(unittest.TestCase):
         self.index(("Insulin in hospital", "This made-up line says basal insulin should not be withheld in hospital."))
         with patch("rag.cite.cite", side_effect=RuntimeError("no key")), patch("sys.stderr"):
             self.assertEqual(self.explain(self.RULE), [self.RULE])
+
+
+class SharedStore(unittest.TestCase):
+    """Issue D3: one state for every screen, read and changed over HTTP."""
+
+    def setUp(self):
+        patcher = patch.object(server, "_store", {"version": 0, "state": {}})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        self.base = f"http://127.0.0.1:{httpd.server_port}"
+
+    def call(self, path, body=None):
+        request = urllib.request.Request(self.base + path, data=None if body is None else json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            return {"status": error.code, **json.load(error)}
+
+    def test_an_event_from_one_screen_is_seen_by_another(self):
+        self.assertEqual(self.call("/api/state"), {"version": 0, "state": {}})
+        self.call("/api/state", {"patch": {"signedAt": "19:42", "clock": "19:45", "night": False, "events": []}})
+        self.call("/api/event", {"patient": "gupta", "type": "symptom", "detail": "shaky"})     # the bedside tablet
+        seen = self.call("/api/state")                                                          # the nurse tablet
+        self.assertEqual(seen["version"], 2)
+        self.assertEqual(seen["state"]["signedAt"], "19:42")
+        self.assertEqual(seen["state"]["events"], [{"patient": "gupta", "type": "symptom", "detail": "shaky", "at": "03:10"}])
+
+    def test_the_server_keeps_the_demo_clock(self):
+        for kind, detail in (("call", None), ("ack", None), ("reading", 3.6), ("nurse_flag", None)):
+            state = self.call("/api/event", {"patient": "gupta", "type": kind, "detail": detail})["state"]
+        self.assertEqual([e["at"] for e in state["events"]], ["03:10", "03:11", "03:16", "03:17"])
+        self.assertEqual((state["night"], state["clock"], state["events"][2]["detail"]), (True, "03:17", "3.6"))
+        self.assertEqual(server._later("23:58", 5), "00:03")
+
+    def test_events_are_append_only(self):
+        self.call("/api/event", {"patient": "gupta", "type": "call"})
+        refused = self.call("/api/state", {"patch": {"events": [{"patient": "gupta", "type": "reading", "detail": "9.9"}]}})
+        self.assertEqual(refused["status"], 500)
+        self.assertEqual(len(self.call("/api/state")["state"]["events"]), 1)
+        self.assertEqual(self.call("/api/event", {"patient": "gupta", "type": "made_up"})["status"], 500)
+        self.assertEqual(self.call("/api/state", {"patch": {"events": [], "night": False}})["state"]["events"], [])  # Reset demo
+
+    def test_a_patch_changes_only_what_it_names(self):
+        self.call("/api/state", {"patch": {"dose": "12", "nurses": 2}})
+        state = self.call("/api/state", {"patch": {"nurses": 3}})["state"]
+        self.assertEqual((state["dose"], state["nurses"]), ("12", 3))
 
 
 if __name__ == "__main__":

@@ -1,12 +1,14 @@
 /* GlycoGuard mock-up: one shared store, three views. No build step; open index.html.
    Views read the same state, so signing on the doctor view changes the nurse list and the bedside card.
-   Open two windows on the same machine and they stay in step (BroadcastChannel). */
+   Served by server.py, the state lives on the server (GET and POST /api/state, POST /api/event), so
+   screens on different devices stay in step. Opened as a file, or on a host without those endpoints,
+   it falls back to this browser: localStorage, and BroadcastChannel between windows. */
 (function () {
   'use strict';
   const KEY = 'glycoguard-mockup-v1';
   const GUPTA = 'gupta';
   const fresh = () => ({ step: 'note', loading: false, showNote: false, extract: null, risk: null, meds: null,
-    answers: {}, picked: {}, dose: '', extraChecks: true, protocolOn: true,
+    answers: {}, picked: {}, doses: {}, extraChecks: true, protocolOn: true,
     signedAt: null, draft: false, events: [], review: null, clock: '19:40', night: false, nurses: 2 });
 
   let S = fresh();
@@ -15,10 +17,28 @@
   const chan = 'BroadcastChannel' in window ? new BroadcastChannel(KEY) : null;
   if (chan) chan.onmessage = (e) => { S = e.data; render(); };
 
+  /* Shared store. `version` is the server's count of changes. Changes go up one at a time, in order;
+     while any is on its way the once-a-second check is skipped, so an older copy cannot undo a click. */
+  const LOCAL = ['loading', 'showNote'];               // what one screen is doing; never shared
+  let shared = false, version = 0, waiting = 0, line = Promise.resolve();
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+  const call = (method, path, body) => fetch(path, { method, cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined })
+    .then((r) => { if (!r.ok) throw new Error(path + ' answered ' + r.status); return r.json(); });
+  function adopt(res) {
+    const mine = {}; LOCAL.forEach((k) => { mine[k] = S[k]; });
+    version = res.version; S = Object.assign(fresh(), res.state, mine); keep(); render();
+  }
+  function send(path, body) {
+    waiting++;
+    line = line.then(() => call('POST', path, body)).then((res) => { waiting--; if (!waiting) adopt(res); }, () => { waiting--; });
+  }
+  const sharable = (patch) => { const out = {}; Object.keys(patch).forEach((k) => { if (!LOCAL.includes(k)) out[k] = patch[k]; }); return out; };
+
   function set(patch) {
     Object.assign(S, patch);
-    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
-    if (chan) chan.postMessage(S);
+    keep();
+    const up = sharable(patch);
+    if (shared) { if (Object.keys(up).length) send('/api/state', { patch: up }); } else if (chan) chan.postMessage(S);
     render();
   }
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -33,6 +53,7 @@
     return S.clock;
   }
   function addEvent(patient, type, detail) {
+    if (shared) return send('/api/event', { patient, type, detail: detail == null ? null : detail });   // the server stamps the time
     const at = stamp(type);
     set({ events: S.events.concat([{ patient, type, detail: detail == null ? null : detail, at }]) });
   }
@@ -56,7 +77,7 @@
       const risk = await Api.predictRisk(extract.inputs);                            // STEP 2
       const meds = await Api.decideMeds(extract.home_meds, extract.facts, {});       // STEP 3
       for (const m of meds) m.passages = await Api.explain(m, extract.facts);        // STEP 4
-      set({ loading: false, step: 'plan', extract, risk, meds, answers: {}, picked: {} });
+      set({ loading: false, step: 'plan', extract, risk, meds, answers: {}, picked: {}, doses: {} });
     },
     toggleNote() { set({ showNote: !S.showNote }); },
     async answer(v) {
@@ -69,7 +90,7 @@
     toggleExtra() { set({ extraChecks: !S.extraChecks, draft: !!S.signedAt }); },
     toggleProtocol() { set({ protocolOn: !S.protocolOn, draft: !!S.signedAt }); },
     sign() {
-      if (!Logic.signCheck(S.meds, S.picked, S.dose, S.answers).ready) return;
+      if (!Logic.signCheck(S.meds, S.picked, S.doses).ready) return;
       set(S.signedAt ? { draft: false, review: S.review === 'no' ? 'resigned' : S.review } : { signedAt: '19:42', clock: '19:45', draft: false });
     },
     review(v) { set({ review: v, draft: v === 'no' }); },
@@ -103,7 +124,7 @@
         <span class="muted">Reads the note, scores her risk, applies the rules and finds the guideline passages.</span></div></div>`;
 
     const x = S.extract, r = S.risk;
-    const check = Logic.signCheck(S.meds, S.picked, S.dose, S.answers);
+    const check = Logic.signCheck(S.meds, S.picked, S.doses);
     const canEdit = !S.signedAt || S.draft;
     const mine = S.events.filter((e) => e.patient === GUPTA);
     const lowReading = mine.filter((e) => e.type === 'reading' && parseFloat(e.detail) <= 3.9).slice(-1)[0];
@@ -119,9 +140,8 @@
             ${(m.evidence || []).length ? `<div class="lab">From her note</div><ul>${m.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
             ${m.passages.length ? `<div class="lab">From the guidelines</div>${m.passages.map((p) => `<div class="passage">${chip(p)}<span>${esc(p.text)}${p.section ? `<span class="muted" style="display:block">Section: ${esc(p.section)}</span>` : ''}</span></div>`).join('')}` : ''}
           </details></div>
-        <div class="med-r"><div class="segs">${opt('hold', 'Hold')}${opt('reduce', m.reduce_label)}${opt('continue', 'Continue')}</div>
-          ${m.needs_dose && choice === 'reduce' ? `<div class="row"><label class="lab" for="dose">New dose</label><input id="dose" class="num" inputmode="numeric" value="${esc(S.dose)}" data-input="dose"><span>units once daily</span></div>
-            <div class="muted">The guidelines give no amount, so none is suggested.</div>` : ''}</div></div>`;
+        <div class="med-r"><div class="segs">${opt('hold', 'Hold')}${opt('reduce', 'Change dose')}${opt('continue', 'Continue')}</div>
+          ${choice === 'reduce' ? `<div class="row"><label class="lab" for="dose-${esc(m.key)}">New dose</label><input id="dose-${esc(m.key)}" class="num" inputmode="decimal" value="${esc(S.doses[m.key] != null ? S.doses[m.key] : (m.dose_default || ''))}" data-input="dose" data-key="${esc(m.key)}"><span>${esc(m.dose_unit || '')}</span>${m.dose_default ? `<span class="muted">Suggested: ${esc(m.dose_limit || m.dose_default + ' ' + m.dose_unit)}</span>` : ''}</div>` : ''}</div></div>`;
     };
 
     const typeText = { symptom: (e) => `Tapped "${label(e.detail).toLowerCase()}" on the bedside card`, call: () => 'Pressed Call my nurse', cancel_call: () => 'Cancelled the call',
@@ -254,9 +274,15 @@
   });
   document.addEventListener('input', (e) => {
     const k = e.target.dataset.input;
-    if (k === 'dose') set({ dose: e.target.value, draft: !!S.signedAt });
+    if (k === 'dose') set({ doses: Object.assign({}, S.doses, { [e.target.dataset.key]: e.target.value }), draft: !!S.signedAt });
     if (k === 'reading') readingDraft = e.target.value;
   });
   window.addEventListener('hashchange', render);
   render();
+
+  if (location.protocol.indexOf('http') === 0) call('GET', '/api/state').then((res) => {
+    shared = true;
+    if (res.version) adopt(res); else send('/api/state', { patch: sharable(S) });      // the first screen in sets the start
+    setInterval(() => { if (!waiting) call('GET', '/api/state').then((now) => { if (!waiting && now.version !== version) adopt(now); }).catch(() => {}); }, 1000);
+  }).catch(() => {});                                                                   // no shared store here: stay in this browser
 })();

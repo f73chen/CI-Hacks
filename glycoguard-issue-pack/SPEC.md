@@ -36,7 +36,7 @@
 - The kidney rule for each drug comes from Chapter 13, Table 2 at her eGFR band (15 to 29).
 - The stop rule comes from Chapter 16 and applies only after the doctor confirms it.
 - Long-acting insulin is never offered Hold (Chapter 16).
-- No insulin amount is ever suggested. Choosing Reduce shows an empty box and the line "The guidelines give no amount, so none is suggested."
+- No insulin amount is ever suggested. Choosing "Change dose" opens a dose box for that medicine. It is empty unless the guideline table gives an amount (metformin: 500 mg a day), which is filled in and shown beside the box.
 - A drug with no stored rule at this kidney level shows "No stored rule for this drug at this kidney level. Your choice."
 
 **Sign is enabled only when** the question is answered, every medicine has a choice, and a reduced insulin has a dose typed in. The hint names the first thing missing:
