@@ -91,9 +91,8 @@
   const pct = (p, ph) => (p == null ? ph : (p * 100).toFixed(1) + '%');
   function doctor() {
     if (S.step === 'note') return `
-      <div class="eyebrow">Doctor · admission plan</div>
       <h1>New admission</h1>
-      <p class="sub">Step 1 of 2. Choose a PDF or paste the admission note. Nothing else needs typing.</p>
+      <p class="sub">Choose a PDF or paste the admission note.</p>
       <div class="card"><label class="lab" for="note">Admission note</label>
         <div class="row"><label class="btn filebtn" for="pdf">Choose a PDF note</label><input id="pdf" type="file" class="hide" ${S.loading ? 'disabled' : ''}>
           <span class="muted">${esc(S.pdfNote || 'or paste the note below')}</span></div>
@@ -120,12 +119,12 @@
       return `<div class="card med">
         <div class="med-l"><div class="med-name"><b>${esc(m.drug)}</b><span class="muted">${esc(m.home_dose)}</span></div>
           ${m.status === 'suggested' && m.action
-            ? `<div class="sugg ${m.action}"><b>${m.by === 'ai' ? 'AI suggests' : 'Suggested'}: ${{ hold: 'hold', reduce: 'change dose', continue: 'continue' }[m.action]}${m.action === 'reduce' ? (m.dose_limit ? ' to' : '*') : ''}</b>${m.action === 'reduce' ? ' ' + (m.dose_limit ? `<span class="amt">${esc(m.dose_limit)}</span>` : '') : ''}</div>${m.action === 'reduce' && !m.dose_limit ? '<div class="muted">* You set the amount. The guidelines give none; see Why.</div>' : ''}${m.caution ? `<div class="status warn">${esc(m.caution)}</div>` : ''}`
+            ? `<div class="sugg ${m.action}"><svg class="arrow ${m.action}" viewBox="0 0 24 24" aria-hidden="true"><path d="${{ reduce: 'M12 4v15M5 13l7 7 7-7', increase: 'M12 20V5M5 11l7-7 7 7', continue: 'M4 13l5 5L20 6', hold: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M6 18L18 6' }[m.action]}"/></svg><b>${{ hold: 'Hold', reduce: 'Decrease dose', increase: 'Increase dose', continue: 'Continue' }[m.action]}${m.action === 'reduce' ? (m.dose_limit ? ' to' : '*') : ''}</b>${m.action === 'reduce' ? ' ' + (m.dose_limit ? `<span class="amt">${esc(m.dose_limit)}</span>` : '') : ''}</div>${m.caution ? `<div class="status warn">${esc(m.caution)}</div>` : ''}`
             : `<div class="status warn">${esc(m.status_text)}${m.caution ? ` ${esc(m.caution)}` : ''}</div>`}
           ${m.why ? `<div class="aiwhy">${esc(m.why)}</div>` : ''}
           <details class="why"><summary>Why</summary>
             ${(m.evidence || []).length ? `<div class="lab">From her note</div><ul>${m.evidence.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
-            ${m.passages.length ? `<div class="lab">From the guidelines</div>${m.passages.map((p) => `<div class="passage">${chip(p)}<span>${esc(p.text)}${open(p)}</span></div>`).join('')}` : ''}
+            ${m.passages.length ? `<div class="lab">From the guidelines</div>${m.passages.map((p) => `<div class="passage">${chip(p)}<span>${String(p.text).startsWith('No amount is given for insulin') ? '* ' : ''}${esc(p.text)}${open(p)}</span></div>`).join('')}` : ''}
           </details></div>
         <div class="med-r"><div class="slide" role="group" aria-label="What to do with ${esc(m.drug)}">${names.map(([name, text]) => opt(name, text)).join('')}</div>
           <div class="slidecap" aria-hidden="true">${names.map(([name]) => mark(name)).join('')}</div>
@@ -134,19 +133,21 @@
 
 
     return `
-      <div class="head"><div><div class="eyebrow">Doctor · admission plan</div>
-        <h1>${esc(x.patient.name)}, ${x.patient.age}</h1></div>
-        <div class="row"><b>1 Note read</b><span aria-hidden="true">→</span><b>2 Review and sign</b>
+      <div class="head"><div>
+        <h1>${esc(x.patient.name)}</h1>${x.patient.age ? `<p class="subhead">${esc(x.patient.age)} years</p>` : ''}</div>
+        <div class="row">
           <button class="btn" data-act="toggleNote">${S.showNote ? 'Hide the note' : 'View the note'}</button></div></div>
       ${S.showNote ? `<div class="card note">${esc(S.noteText != null ? S.noteText : Fixtures.noteText)}</div>` : ''}
       <div class="card"><div class="riskgrid">
-          <div><div class="cap">Risk of a low in the next 72 hours</div><span class="huge">${pct(r.probability, '[X.X]%')}</span></div>
+          <div><div class="cap">Risk of a low in the next 72 hours</div><span class="huge">${pct(r.probability, '[X.X]%')}</span>
+            <span class="muted">Model estimate from her admission note.</span>
+            ${(r.imputed || []).length ? '<span class="muted">Typical values used for the estimate.</span>' : ''}</div>
           <div><div class="cap">Why</div><ul class="reasons">${r.reasons.map((z) => `<li>${esc(z.label || '[REASON FROM THE MODEL]')}</li>`).join('')}</ul></div>
           <div><div class="cap">Admitted with</div><ul class="reasons strong">${String(x.patient.summary || '').split(/\.\s*/).filter(Boolean).map((z) => `<li>${esc(z)}</li>`).join('')}</ul></div></div>
         ${r.tier === 'high' ? `<div class="prio"><b>Prioritise her admission.</b> ${r.times_ward_average ? `${Number(r.times_ward_average).toFixed(1)} times the average risk of admitted patients. ` : ''}Check her glucose early.</div>` : ''}</div>
       <h2>Her diabetes medicines</h2>
       ${S.meds.some((m) => m.by === 'ai') ? '<p class="ainote">Suggested by AI from the cited guideline passages. Check each source before you sign.</p>' : ''}
-      ${S.meds.map(medRow).join('')}
+      <div class="medlist">${S.meds.map(medRow).join('')}</div>
       <div class="cols wide">
         <div class="card"><details class="why"><summary>Overnight checks and low-sugar protocol</summary>
           <label class="tick"><input type="checkbox" ${S.extraChecks ? 'checked' : ''} data-act="toggleExtra"><span><b>Extra overnight checks.</b> Routine checks stay: before meals and at bedtime (Ch 16, Rec 2).</span></label>
@@ -169,6 +170,7 @@
   }
 
   /* ---------- shell ---------- */
+  const VIEWS = [['doctor', 'Doctor'], ['nurse', 'Nurse'], ['patient', 'Patient']];   // the tab is this screen's own choice (the address's #part), never shared
   /* The doctor view only. The nurse list and the bedside card are on the nurse-view branch; they read
      the signed plan from GET /api/plans (docs/nurse-handoff.md). */
   function render() {
@@ -177,11 +179,15 @@
     const root = document.getElementById('app');
     const dkey = (d) => ((d.closest('.card') || d).querySelector('b') || {}).textContent + '|' + d.querySelector('summary').textContent;
     const opened = [...root.querySelectorAll('details[open]')].map(dkey);   // a redraw must not close what the doctor opened
-    root.className = 'one doctor';
-    root.innerHTML = `<section class="view v-doctor">${doctor()}</section>`;
+    const view = VIEWS.some((v) => v[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'doctor';
+    document.getElementById('tabs').innerHTML = VIEWS.map(([id, name]) => `<a href="#${id}" class="${id === view ? 'on' : ''}" ${id === view ? 'aria-current="page"' : ''}>${name}</a>`).join('');
+    root.className = 'one ' + view;
+    root.innerHTML = view === 'doctor' ? `<section class="view v-doctor">${doctor()}</section>`
+      : `<section class="view"><h1>${view === 'nurse' ? 'Nurse' : 'Patient'} view</h1><p class="soon">Not in this build yet. It is being built on the nurse-view branch and reads the signed plan from GET /api/plans (docs/nurse-handoff.md).</p></section>`;
     root.querySelectorAll('details').forEach((d) => { if (opened.includes(dkey(d))) d.open = true; });
     if (id) { const el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
   }
+  window.addEventListener('hashchange', () => render());
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-act]');
     if (t && A[t.dataset.act] && !t.disabled) A[t.dataset.act](t.dataset.arg);
